@@ -328,9 +328,9 @@ main{position:relative;z-index:1;}
 }
 /* every sheet carries the drawing made from its own title */
 .work-sig{
-  position:relative;height:58px;border-bottom:1px solid var(--rule-2);overflow:hidden;background:var(--paper-2);
+  position:relative;height:clamp(62px,5.4vw,74px);border-bottom:1px solid var(--rule-2);overflow:hidden;background:var(--paper-2);
 }
-.work-sig svg{position:absolute;inset:0;width:100%;height:100%;}
+.work-sig svg{position:absolute;inset:4px 0;width:100%;height:calc(100% - 8px);}
 .work-body{padding:11px 11px 13px;}
 .work-title{font-size:clamp(15px,1.4vw,18px);font-weight:600;line-height:1.18;letter-spacing:-.022em;}
 .work-client{margin-top:4px;font-family:var(--mono);font-size:9.5px;letter-spacing:.05em;text-transform:uppercase;color:var(--ink-3);}
@@ -936,7 +936,7 @@ html.in-turn .sheet-face,html.in-turn .sheet-shade{will-change:opacity;}
       <span class="sec-no">Section 01</span>
       <h2 class="sec-title">The work</h2>
     </div>
-    <p class="sec-note">Every sheet carries a drawing generated from its own title, so no two plots are alike. Click one to open the full set.</p>
+    <p class="sec-note">Every sheet carries a drawing of what the project is, measured off like a part on a plan. Click one to open the full set.</p>
   </div>
   <div class="plots" id="projectsGrid">
     <div class="projects-status">Loading plots&hellip;</div>
@@ -2355,6 +2355,190 @@ window.Motifs = (function(){
     el.innerHTML = '<svg viewBox="0 0 180 120" aria-hidden="true" class="plot-art draw heroart ink' + pen + '" style="--pw:1.2">' + P.paths(m) + '</svg>';
   });
 
+  /* ---------- the work: a drawing of what each project actually is ----------
+     Each is drawn in a 110 x 52 box and set on a drafting dimension line,
+     the way a part is measured on a plan. Picked from the title and tags,
+     then from the kind of file the card opens. */
+  var W = {};
+  function rect(x, y, w, h, pen){ return poly([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], true, pen); }
+  function rpts(x, y, w, h){ return [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]; }
+  W.calendar = function(r){
+    var L = [rect(24, 6, 62, 46)], i, j;
+    L.push(ln([24, 16], [86, 16])); add(L, hatch(rpts(24, 6, 62, 10), 0, 2.2, 2, true));
+    for (i = 0; i < 4; i++) L.push(ln([36 + i * 13, 2], [36 + i * 13, 10]));
+    for (j = 1; j < 4; j++) L.push(ln([24, 16 + j * 9], [86, 16 + j * 9]));
+    for (i = 1; i < 6; i++) L.push(ln([24 + i * 10.33, 16], [24 + i * 10.33, 52]));
+    var c = Math.floor(r() * 5), rr = 1 + Math.floor(r() * 3);
+    L.push(circ(29 + c * 10.33, 20.5 + rr * 9, 5.5, 20, 0, TAU, 2));
+    return L;
+  };
+  W.cable = function(r){
+    var L = [];
+    var plug = [[58, 14], [92, 14], [92, 30], [88, 36], [62, 36], [58, 30]];
+    L.push(poly(plug, true)); add(L, hatch([[62, 18], [88, 18], [88, 28], [62, 28]], 0, 2, 2, true));
+    L.push(rect(46, 16, 12, 18)); L.push(ln([46, 21], [58, 21])); L.push(ln([46, 29], [58, 29]));
+    L.push(bez([46, 25], [24, 25], [34, 50], [6, 46], 24));
+    L.push(bez([46, 25], [26, 27], [36, 52], [6, 49], 24, 2));
+    return L;
+  };
+  W.booklet = function(r){
+    var L = [];
+    L.push(poly([[14, 12], [54, 6], [54, 48], [14, 52]], true));
+    L.push(poly([[56, 6], [96, 12], [96, 52], [56, 48]], true));
+    L.push(ln([55, 6], [55, 48]));
+    add(L, hatch([[20, 14], [48, 10], [48, 24], [20, 27]], 0.12, 2.4, 2, true));
+    for (var i = 0; i < 4; i++){ L.push(ln([20, 33 + i * 4.5], [46 - (i % 2) * 6, 31 + i * 4.3])); L.push(ln([62, 14 + i * 5], [90 - (i % 2) * 8, 16 + i * 5])); }
+    L.push(rect(62, 36, 26, 10, 2));
+    return L;
+  };
+  W.banner = function(r){
+    var L = [rect(38, 2, 34, 46)];
+    L.push(rect(34, 48, 42, 4));
+    add(L, hatch(rpts(38, 2, 34, 12), 0, 2.2, 2, true));
+    L.push(circ(55, 24, 5, 20, 0, TAU, 2));
+    for (var i = 0; i < 3; i++) L.push(ln([43, 34 + i * 4], [67 - i * 6, 34 + i * 4]));
+    return L;
+  };
+  W.film = function(r){
+    var L = [rect(10, 8, 90, 38)];
+    for (var i = 0; i < 9; i++){ L.push(rect(14 + i * 9.8, 11, 4.5, 3)); L.push(rect(14 + i * 9.8, 40, 4.5, 3)); }
+    L.push(rect(14, 17, 26, 20)); L.push(rect(70, 17, 26, 20));
+    L.push(rect(42, 17, 26, 20));
+    L.push(poly([[51, 21], [61, 27], [51, 33]], true, 2));
+    L.push(circ(20 + r() * 12, 27, 3, 12, 0, TAU, 2)); L.push(circ(82 + r() * 6, 24, 3, 12, 0, TAU, 2));
+    return L;
+  };
+  W.browser = function(r){
+    var L = [rect(12, 4, 86, 48)];
+    L.push(ln([12, 12], [98, 12]));
+    for (var i = 0; i < 3; i++) L.push(circ(17 + i * 5, 8, 1.4, 8, 0, TAU, i ? 0 : 2));
+    L.push(rect(38, 6, 40, 4));
+    L.push(rect(16, 16, 20, 32)); for (var k = 0; k < 4; k++) L.push(ln([19, 21 + k * 6], [32 - (k % 2) * 5, 21 + k * 6]));
+    L.push(rect(40, 16, 54, 16)); add(L, hatch(rpts(40, 16, 54, 16), 0.6, 3, 2, true));
+    L.push(rect(40, 36, 25, 12)); L.push(rect(69, 36, 25, 12));
+    return L;
+  };
+  W.ai = function(r){
+    var L = [rect(4, 18, 30, 16)];
+    L.push(ln([8, 23], [28, 23])); L.push(ln([8, 28], [22, 28])); L.push(ln([24, 26], [24, 31], 2));
+    L.push(ln([34, 26], [44, 26])); L.push(circ(54, 26, 10, 30));
+    L.push(poly(star(54, 26, 6.5, 2.4, 0), true, 2));
+    [[86, 6], [86, 20], [86, 34]].forEach(function(o, i){
+      L.push(bez([64, 26], [72, 26], [76, o[1] + 6], [o[0], o[1] + 6], 12, i === 1 ? 2 : 0));
+      L.push(rect(o[0], o[1], 20, 12));
+      if (i === 1) add(L, hatch(rpts(o[0] + 2, o[1] + 2, 16, 8), 0.8, 2.4, 2, true));
+    });
+    return L;
+  };
+  W.booth = function(r){
+    var L = [ln([2, 52], [108, 52])];
+    L.push(rect(14, 6, 74, 8)); add(L, hatch(rpts(14, 6, 74, 8), 0, 2, 2, true));
+    L.push(poly([[18, 52], [18, 14], [84, 14], [84, 52]]));
+    L.push(rect(38, 18, 26, 15)); L.push(poly([[48, 22], [55, 25.5], [48, 29]], true, 2));
+    L.push(poly([[34, 38], [68, 38], [66, 52], [36, 52]], true));
+    L.push(rect(92, 12, 12, 38)); L.push(circ(98, 20, 3, 12, 0, TAU, 2));
+    return L;
+  };
+  W.power = function(r){
+    var L = [];
+    var body = [[10, 20], [100, 20], [96, 40], [14, 40]];
+    L.push(poly(body, true));
+    for (var i = 0; i < 3; i++){
+      var x = 22 + i * 22; L.push(rect(x, 24, 14, 12));
+      L.push(ln([x + 4.5, 27], [x + 4.5, 31])); L.push(ln([x + 9.5, 27], [x + 9.5, 31])); L.push(circ(x + 7, 33.5, 1.2, 8));
+    }
+    L.push(rect(88, 25, 6, 10, 2)); L.push(ln([90, 28], [92, 28], 2));
+    L.push(bez([100, 30], [108, 30], [104, 50], [86, 50], 14, 2));
+    add(L, hatch([[14, 40], [96, 40], [95, 44], [15, 44]], 0, 1.8, 0, true));
+    return L;
+  };
+  W.rail = function(r){
+    var L = [ln([4, 14], [106, 14]), ln([4, 20], [106, 20])];
+    for (var i = 0; i < 6; i++) L.push(ln([10 + i * 18, 14], [10 + i * 18, 20]));
+    [[18, 38], [54, 30], [86, 40]].forEach(function(b, k){
+      L.push(ln([b[0], 20], [b[0], 24]));
+      var bx = [[b[0] - 9, 24], [b[0] + 9, 24], [b[0] + 9, 24 + b[1] - 14], [b[0] - 9, 24 + b[1] - 14]];
+      L.push(poly(bx, true));
+      if (k === 1) add(L, hatch(bx, 0.8, 2.6, 2, true)); else L.push(circ(b[0], 24 + (b[1] - 14) / 2, 3, 12, 0, TAU, 2));
+    });
+    return L;
+  };
+  W.theater = function(r){
+    var L = [rect(26, 6, 58, 34)];
+    add(L, hatch(rpts(29, 9, 52, 28), 0.5, 3.2, 2, true));
+    L.push(ln([50, 40], [60, 40])); L.push(ln([55, 40], [55, 44]));
+    L.push(rect(8, 10, 12, 30)); L.push(circ(14, 18, 3, 12)); L.push(circ(14, 30, 4.5, 16));
+    L.push(rect(90, 10, 12, 30)); L.push(circ(96, 18, 3, 12)); L.push(circ(96, 30, 4.5, 16));
+    L.push(rect(30, 46, 50, 6));
+    return L;
+  };
+  W.cube = function(r){
+    var L = [], cx = 55, cy = 28, s = 20;
+    var top = [[cx, cy - s], [cx + s * 0.87, cy - s / 2], [cx, cy], [cx - s * 0.87, cy - s / 2]];
+    var lft = [[cx - s * 0.87, cy - s / 2], [cx, cy], [cx, cy + s], [cx - s * 0.87, cy + s / 2]];
+    var rgt = [[cx, cy], [cx + s * 0.87, cy - s / 2], [cx + s * 0.87, cy + s / 2], [cx, cy + s]];
+    L.push(poly(top, true)); L.push(poly(lft, true)); L.push(poly(rgt, true));
+    add(L, hatch(rgt, 1.1, 2.4, 2, true));
+    L.push(ell(cx, cy + s + 3, 30, 4, 30, 0, Math.PI, 2));
+    return L;
+  };
+  W.gift = function(r){
+    var L = [rect(32, 20, 46, 32), rect(28, 14, 54, 8)];
+    L.push(ln([55, 14], [55, 52], 2)); L.push(ln([53, 14], [53, 52], 2));
+    L.push(bez([54, 14], [40, 0], [34, 12], [54, 14], 14)); L.push(bez([54, 14], [68, 0], [74, 12], [54, 14], 14));
+    add(L, spark(18, 14, 4, 2)); add(L, spark(94, 26, 3)); add(L, spark(90, 8, 2.5, 2));
+    return L;
+  };
+  W.gallery = function(r){
+    var L = [];
+    L.push(poly([[18, 10], [64, 4], [70, 40], [24, 46]], true));
+    L.push(rect(40, 12, 52, 36));
+    L.push(circ(54, 22, 4, 14, 0, TAU, 2));
+    L.push(poly([[42, 46], [58, 30], [68, 38], [76, 32], [90, 46]], false));
+    add(L, hatch([[58, 30], [68, 38], [76, 32], [90, 46], [42, 46]], 0.9, 2.6, 2, true));
+    return L;
+  };
+  W.document = function(r){
+    var L = [];
+    L.push(poly([[38, 10], [34, 12], [34, 52], [70, 52]], false));
+    var pg = [[40, 4], [68, 4], [78, 14], [78, 48], [40, 48]];
+    L.push(poly(pg, true)); L.push(poly([[68, 4], [68, 14], [78, 14]]));
+    add(L, hatch(rpts(45, 18, 28, 10), 0.6, 2.4, 2, true));
+    for (var i = 0; i < 4; i++) L.push(ln([45, 33 + i * 4], [73 - (i % 2) * 8, 33 + i * 4]));
+    return L;
+  };
+
+  var KEYS = [
+    [/calendar/i, "calendar"], [/hdmi|cable|usb|connector/i, "cable"], [/banner|pull.?up|signage/i, "banner"],
+    [/booth|trade ?show|expo|cedia|infocomm|event/i, "booth"], [/power|outlet|desk/i, "power"],
+    [/rail|mount|bracket/i, "rail"], [/theater|theatre|home cinema|residential|tv\b|soundbar/i, "theater"],
+    [/\bai\b|prompt|generative|workflow|chatgpt|midjourney/i, "ai"], [/holiday|christmas|gift|season/i, "gift"],
+    [/3d|blender|render|lectern|table|cgi/i, "cube"], [/video|animation|animated|motion|reel|film/i, "film"],
+    [/app|builder|tool|platform|web|site|dashboard|newsletter|jukebox|ui|ux/i, "browser"],
+    [/guide|brochure|flyer|catalog|booklet|playbook|print|sell sheet/i, "booklet"]
+  ];
+  function workKind(p, kind){
+    var hay = [p.title, p.tags, p.client].join(" ");
+    for (var i = 0; i < KEYS.length; i++) if (KEYS[i][0].test(p.title || "")) return KEYS[i][1];
+    for (var j = 0; j < KEYS.length; j++) if (KEYS[j][0].test(hay)) return KEYS[j][1];
+    return { video: "film", embed: "browser", gallery: "gallery", pdf: "document" }[kind] || "document";
+  }
+  /* the icon centred on a 360 x 64 strip, with a dimension line out to
+     each side: arrowheads, end ticks, and the extension lines down */
+  function work(p, kind){
+    var k = workKind(p, kind), rnd = P.rng(P.hash(String(p.title || k)));
+    var ox = 125, oy = 6, L = [];
+    W[k](rnd).forEach(function(s){
+      var t = s.map(function(q){ return [q[0] + ox, q[1] + oy]; }); if (s.pen) t.pen = s.pen; if (t.length > 1) L.push(t);
+    });
+    var y = 34, a = 14, b = 116, c = 244, d = 346;
+    L.push(ln([a, y - 9], [a, y + 9])); L.push(ln([d, y - 9], [d, y + 9]));
+    L.push(ln([a, y], [b, y], 2)); L.push(ln([c, y], [d, y], 2));
+    L.push(poly([[a + 7, y - 3], [a, y], [a + 7, y + 3]])); L.push(poly([[d - 7, y - 3], [d, y], [d - 7, y + 3]]));
+    for (var t2 = 1; t2 < 6; t2++){ var x1 = a + (b - a) * t2 / 6, x2 = c + (d - c) * t2 / 6; L.push(ln([x1, y], [x1, y + (t2 % 3 ? 3 : 5)])); L.push(ln([x2, y], [x2, y + (t2 % 3 ? 3 : 5)])); }
+    var m = P.measure(L); m.gen = k; m.lines = L; return m;
+  }
+
   function make(name, seedish){
     var seed = typeof seedish === "number" ? seedish : P.hash(String(seedish));
     var rnd = P.rng(seed ^ 0x2545F491);
@@ -2367,7 +2551,7 @@ window.Motifs = (function(){
      until every one has been used */
   function pick(i, offset){ return ORDER[(i + (offset || 0)) % ORDER.length]; }
 
-  return { make: make, pick: pick, names: ORDER, M: M, S: S, svc: svc, kit: { ln: ln, poly: poly, circ: circ, ell: ell, bez: bez, hatch: hatch, star: star, spark: spark, waves: waves } };
+  return { make: make, pick: pick, names: ORDER, M: M, S: S, svc: svc, work: work, W: W, workKind: workKind, kit: { ln: ln, poly: poly, circ: circ, ell: ell, bez: bez, hatch: hatch, star: star, spark: spark, waves: waves } };
 })();
 
 </script>
@@ -3164,11 +3348,12 @@ window.Motifs = (function(){
          plot is the project's and not a decoration dropped on top. */
       /* Only generators that fill a wide band. Rings and lissajous
          collapse into a couple of flat curves at this aspect. */
-      var STRIP = ["truchet", "hatch", "drift", "flow"];
-      var sigKey = p.title || ("plot " + (idx + 1));
-      var sig = window.Plot.make(sigKey, 360, 58,
-                  { gen: STRIP[window.Plot.hash(sigKey) % STRIP.length] });
-      var pen = (window.Plot.hash(p.title || String(idx)) % 3) + 1;
+      /* A drawing of what the project is (a calendar, a cable, a booth),
+         measured off like a part on a plan. */
+      var kind = hasEmbed ? "embed" : hasVideo ? "video" : (hasGallery || (hasCaseStudy && allImages)) ? "gallery" : "pdf";
+      var sig = window.Motifs ? window.Motifs.work(p, kind)
+              : window.Plot.make(p.title || ("plot " + (idx + 1)), 360, 58, { gen: "hatch" });
+      var pen = [0, 1, 3, 2][idx % 4];
 
       var cardInner =
         '<div class="work-head">' +
@@ -3182,8 +3367,8 @@ window.Motifs = (function(){
               'onerror="this.closest(\'.work-img\').classList.add(\'empty\');this.remove();">'
             : "") +
         '</div>' +
-        '<div class="work-sig"><svg viewBox="0 0 360 58" preserveAspectRatio="none" aria-hidden="true" ' +
-          'class="plot-art draw heroart ink' + pen + '" style="--pw:1.25">' + window.Plot.paths(sig) + '</svg></div>' +
+        '<div class="work-sig"><svg viewBox="0 0 360 64" preserveAspectRatio="xMidYMid meet" aria-hidden="true" ' +
+          'class="plot-art draw heroart ink' + pen + '" style="--pw:1.2">' + window.Plot.paths(sig) + '</svg></div>' +
         '<div class="work-body">' +
           '<div class="work-title">' + escapeHtml(p.title) + '</div>' +
           (p.client ? '<div class="work-client">' + escapeHtml(p.client) + '</div>' : '') +
@@ -3194,7 +3379,7 @@ window.Motifs = (function(){
                 return '<span class="tag-pill">' + escapeHtml(t) + '</span>'; }).join("") + '</div>'
             : '') +
           '<div class="work-foot">' +
-            '<span>' + sig.gen + ' / ' + sig.paths + ' paths</span>' +
+            '<span>Fig. ' + sig.gen + ' / ' + sig.paths + ' lines</span>' +
             (openable ? '<span class="work-open">Open <span aria-hidden="true">\u2197</span></span>' : '<span></span>') +
           '</div>' +
         '</div>';
