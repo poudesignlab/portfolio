@@ -478,7 +478,10 @@ a.crow:hover .arw,button.crow:hover .arw{transform:translate(3px,-3px);color:var
 .svc-card{background:var(--paper-2);border:1px solid var(--rule);
   transition:border-color .25s var(--ease-ui),transform .35s var(--ease),box-shadow .35s var(--ease);}
 .svc-card:hover{border-color:var(--ink);transform:translateY(-3px);box-shadow:0 10px 26px rgba(20,19,23,.1);}
-.svc-body{display:flex;gap:clamp(12px,1.6vw,18px);align-items:flex-start;padding:clamp(13px,1.6vw,18px);}
+.svc-body{display:grid;grid-template-columns:clamp(132px,13vw,170px) minmax(0,1fr);gap:clamp(14px,1.8vw,22px);align-items:start;padding:clamp(13px,1.6vw,18px);}
+.svc-art{margin:0;aspect-ratio:3/2;border:1px solid var(--rule);background:var(--paper);padding:6px;}
+.svc-art svg{display:block;width:100%;height:100%;}
+@media (max-width:480px){.svc-body{grid-template-columns:1fr;}.svc-art{max-width:240px;}}
 .svc-card .swatch{flex:0 0 auto;width:52px;height:52px;border:1px solid var(--rule);background:var(--paper);overflow:hidden;}
 .svc-card .swatch svg{width:100%;height:100%;display:block;}
 
@@ -767,6 +770,48 @@ html.in-turn .sheet-face,html.in-turn .sheet-shade{will-change:opacity;}
 .turn-skip:hover{background:var(--ink);color:var(--paper);}
 .turn-skip .ts-arrow{font-size:13px;line-height:1;}
 
+/* =========== 12b. Full-size viewers: PDFs, case studies, live sites ===
+   The box takes the whole screen and the document fills what is left
+   under the title, so a PDF reads at full size instead of as a stamp. */
+.lb-overlay.cs-open,.lb-overlay.embed-open{padding:clamp(10px,2vw,24px);}
+.lb-box.cs-box,.lb-box.embed-box{
+  width:100%;max-width:1500px;height:100%;max-height:none;overflow:hidden;
+  display:flex;flex-direction:column;padding:clamp(16px,2.2vw,28px);
+}
+.lb-box.cs-box .lb-title,.lb-box.embed-box .lb-title,
+.lb-box.cs-box .lb-sub,.lb-box.embed-box .lb-sub{flex-shrink:0;}
+.lb-box.cs-box #lbContent,.lb-box.embed-box #lbContent{flex:1 1 0;min-height:0;display:flex;flex-direction:column;}
+.lb-box.cs-box .cs-layout{flex:1 1 0;min-height:0;align-items:stretch;}
+.lb-box.cs-box .cs-rail{max-height:none;height:100%;}
+.lb-box.cs-box .cs-main{flex:1 1 0;min-height:0;margin-top:clamp(12px,2vh,18px);}
+.lb-box.cs-box .cs-layout .cs-main{margin-top:0;}
+.cs-main{display:block;overflow:hidden;min-height:0;}
+.cs-main iframe,.cs-main img{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;object-fit:contain;background:var(--paper-3);}
+.cs-main .cs-nav{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);z-index:3;margin:0;
+  padding:5px 8px;background:var(--paper-2);border:1px solid var(--ink);}
+.cs-nav button:disabled{opacity:.3;cursor:default;}
+.cs-nav button:disabled:hover{background:none;color:inherit;}
+.cs-thumb.active{border-color:var(--pen1);box-shadow:0 0 0 1px var(--pen1);}
+.embed-actions{justify-content:flex-end;flex-shrink:0;margin:10px 0 12px;}
+.embed-actions a{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 16px;border:1px solid var(--ink);
+  font-family:var(--mono);font-size:10.5px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;background:var(--ink);color:var(--paper);}
+.embed-actions a:hover{background:var(--pen1);border-color:var(--pen1);}
+.lb-box.embed-box .embed-frame-wrap{flex:1 1 0;min-height:0;aspect-ratio:auto;margin-top:0;}
+.embed-frame-wrap iframe{position:absolute;inset:0;}
+.embed-fallback{position:absolute;inset:0;display:none;place-content:center;justify-items:center;gap:10px;text-align:center;padding:24px;background:var(--paper-3);}
+.embed-fallback.show{display:grid;}
+.embed-fallback h4{font-family:var(--display);font-weight:800;font-size:1.3rem;text-transform:uppercase;}
+.embed-fallback p{max-width:42ch;color:var(--ink-2);font-size:14px;line-height:1.55;}
+.embed-fallback a{display:inline-flex;align-items:center;height:36px;padding:0 16px;border:1px solid var(--ink);font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;}
+@media (max-width:760px){
+  .lb-box.cs-box .cs-layout{display:flex;flex-direction:column;gap:10px;}
+  .lb-box.cs-box .cs-rail{height:auto;flex:0 0 auto;}
+  .lb-box.cs-box .cs-layout .cs-main{flex:1 1 0;}
+}
+
+.cs-open-link{position:absolute;left:10px;bottom:10px;z-index:4;display:inline-flex;align-items:center;height:32px;padding:0 13px;
+  border:1px solid var(--ink);background:var(--paper-2);font-family:var(--mono);font-size:10px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;}
+.cs-open-link:hover{background:var(--ink);color:var(--paper);}
 </style>
 </head>
 <body>
@@ -971,22 +1016,22 @@ html.in-turn .sheet-face,html.in-turn .sheet-shade{will-change:opacity;}
   <div class="svc-grid">
     <article class="svc-card">
       <div class="work-head"><b>04.1</b><span>InDesign &middot; Illustrator &middot; Figma</span></div>
-      <div class="svc-body"><span class="swatch" data-gen="drift" data-pen="1"></span><div>
+      <div class="svc-body"><figure class="svc-art" data-art="brand" data-pen="1"></figure><div>
       <h3 class="work-title">Brand Systems &amp; Campaigns</h3>
       <p class="work-desc">End-to-end creative for product launches, multitouch campaigns, brochures, ads, and merchandising, with scalable visual systems that flex across brands.</p></div></div></article>
     <article class="svc-card">
       <div class="work-head"><b>04.2</b><span>After Effects &middot; Premiere</span></div>
-      <div class="svc-body"><span class="swatch" data-gen="flow" data-pen="2"></span><div>
+      <div class="svc-body"><figure class="svc-art" data-art="motion" data-pen="2"></figure><div>
       <h3 class="work-title">Motion Graphics &amp; Video</h3>
       <p class="work-desc">Motion graphics, video content, and animated storytelling for digital campaigns, product launches, and social media.</p></div></div></article>
     <article class="svc-card">
       <div class="work-head"><b>04.3</b><span>Generative AI &middot; Prompting</span></div>
-      <div class="svc-body"><span class="swatch" data-gen="truchet" data-pen="3"></span><div>
+      <div class="svc-body"><figure class="svc-art" data-art="ai" data-pen="3"></figure><div>
       <h3 class="work-title">AI-Powered Creative Workflows</h3>
       <p class="work-desc">Generative AI, prompt engineering, and AI agent workflows to accelerate ideation and production while protecting brand integrity.</p></div></div></article>
     <article class="svc-card">
       <div class="work-head"><b>04.4</b><span>InfoComm &middot; CEDIA &middot; APAC</span></div>
-      <div class="svc-body"><span class="swatch" data-gen="hatch" data-pen="0"></span><div>
+      <div class="svc-body"><figure class="svc-art" data-art="event" data-pen="0"></figure><div>
       <h3 class="work-title">Print, Trade Show &amp; Event</h3>
       <p class="work-desc">Booth graphics, print-ready artwork, product tags, and event materials for InfoComm, APAC partner events, and industry trade shows.</p></div></div></article>
   </div>
@@ -1844,6 +1889,491 @@ window.Plot = (function(){
 
 <script>
 /* =====================================================================
+   MOTIFS: drawn subjects for the plates, in the plotter's own line.
+   Every motif is a list of strokes on a 200 x 200 sheet, seeded so the
+   same name always makes the same drawing. pen 2 is the second ink.
+   ===================================================================== */
+window.Motifs = (function(){
+  "use strict";
+  var P = window.Plot;
+  var TAU = Math.PI * 2;
+
+  /* ---------- small drawing kit ---------- */
+  function ln(a, b, pen){ var s = [a, b]; if (pen) s.pen = pen; return s; }
+  function poly(pts, close, pen){ var s = pts.slice(); if (close) s.push(pts[0]); if (pen) s.pen = pen; return s; }
+  function circ(cx, cy, r, n, a0, a1, pen){
+    n = n || 48; a0 = a0 == null ? 0 : a0; a1 = a1 == null ? TAU : a1;
+    var s = [];
+    for (var i = 0; i <= n; i++){ var a = a0 + (a1 - a0) * i / n; s.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); }
+    if (pen) s.pen = pen; return s;
+  }
+  function ell(cx, cy, rx, ry, n, a0, a1, pen){
+    n = n || 48; a0 = a0 == null ? 0 : a0; a1 = a1 == null ? TAU : a1;
+    var s = [];
+    for (var i = 0; i <= n; i++){ var a = a0 + (a1 - a0) * i / n; s.push([cx + Math.cos(a) * rx, cy + Math.sin(a) * ry]); }
+    if (pen) s.pen = pen; return s;
+  }
+  function bez(a, b, c, d, n, pen){
+    n = n || 24; var s = [];
+    for (var i = 0; i <= n; i++){
+      var t = i / n, u = 1 - t;
+      s.push([u*u*u*a[0] + 3*u*u*t*b[0] + 3*u*t*t*c[0] + t*t*t*d[0],
+              u*u*u*a[1] + 3*u*u*t*b[1] + 3*u*t*t*c[1] + t*t*t*d[1]]);
+    }
+    if (pen) s.pen = pen; return s;
+  }
+  function circPts(cx, cy, r, n){ var s = []; for (var i = 0; i < n; i++){ var a = TAU * i / n; s.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); } return s; }
+  /* parallel lines clipped to a polygon, joined into one zigzag per band
+     where they can be, the way a plotter fills a shape */
+  function hatch(pg, ang, gap, pen, zig){
+    var ca = Math.cos(-ang), sa = Math.sin(-ang), out = [];
+    var R = pg.map(function(p){ return [p[0] * ca - p[1] * sa, p[0] * sa + p[1] * ca]; });
+    var y0 = Infinity, y1 = -Infinity;
+    R.forEach(function(p){ y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); });
+    var cb = Math.cos(ang), sb = Math.sin(ang), k = 0, prev = null;
+    for (var y = y0 + gap / 2; y < y1; y += gap, k++){
+      var xs = [];
+      for (var i = 0; i < R.length; i++){
+        var a = R[i], b = R[(i + 1) % R.length];
+        if ((a[1] <= y && b[1] > y) || (b[1] <= y && a[1] > y)) xs.push(a[0] + (y - a[1]) / (b[1] - a[1]) * (b[0] - a[0]));
+      }
+      xs.sort(function(p, q){ return p - q; });
+      for (var j = 0; j + 1 < xs.length; j += 2){
+        var p0 = [xs[j], y], p1 = [xs[j + 1], y];
+        if (k % 2) { var t = p0; p0 = p1; p1 = t; }
+        var A = [p0[0] * cb - p0[1] * sb, p0[0] * sb + p0[1] * cb], B = [p1[0] * cb - p1[1] * sb, p1[0] * sb + p1[1] * cb];
+        if (zig && xs.length === 2 && prev && prev.k === k - 1){ prev.s.push(A, B); prev.k = k; }
+        else { var s = [A, B]; if (pen) s.pen = pen; out.push(s); prev = xs.length === 2 ? { s: s, k: k } : null; }
+      }
+    }
+    return out;
+  }
+  function star(cx, cy, R, r, rot){
+    var s = [];
+    for (var i = 0; i < 10; i++){ var a = rot + Math.PI * i / 5 - Math.PI / 2, q = i % 2 ? r : R; s.push([cx + Math.cos(a) * q, cy + Math.sin(a) * q]); }
+    return s;
+  }
+  function spark(cx, cy, r, pen){ return [ln([cx - r, cy], [cx + r, cy], pen), ln([cx, cy - r], [cx, cy + r], pen)]; }
+  function waves(y, x0, x1, amp, per, ph, pen){
+    var s = []; for (var x = x0; x <= x1; x += 2) s.push([x, y + Math.sin((x / per) * TAU + ph) * amp]);
+    if (pen) s.pen = pen; return s;
+  }
+  function add(L, more){ more.forEach(function(s){ L.push(s); }); }
+
+  /* ---------- the subjects ---------- */
+  var M = {};
+
+  M.trophy = function(r){
+    var L = [], cx = 100;
+    var bowl = [];
+    for (var i = 0; i <= 24; i++){ var t = i / 24, a = Math.PI * t; bowl.push([cx - 38 * Math.cos(a), 46 + 52 * Math.sin(a) * (0.75 + 0.25 * Math.sin(a))]); }
+    var cup = [[cx - 40, 40], [cx + 40, 40]].concat(bowl.slice().reverse());
+    L.push(poly(cup, true));
+    L.push(ell(cx, 40, 40, 5, 40));
+    add(L, hatch(cup, 0.8 + r() * 0.3, 5, 2, true));
+    L.push(bez([cx - 39, 50], [cx - 66, 46], [cx - 64, 84], [cx - 28, 86], 24));
+    L.push(bez([cx + 39, 50], [cx + 66, 46], [cx + 64, 84], [cx + 28, 86], 24));
+    L.push(poly([[cx - 6, 98], [cx - 5, 128], [cx + 5, 128], [cx + 6, 98]]));
+    L.push(poly([[cx - 22, 128], [cx + 22, 128], [cx + 26, 140], [cx - 26, 140]], true));
+    L.push(poly([[cx - 34, 140], [cx + 34, 140], [cx + 34, 160], [cx - 34, 160]], true));
+    L.push(ln([cx - 20, 150], [cx + 20, 150]));
+    L.push(poly(star(cx, 66, 11, 4.6, 0), true));
+    for (var k = 0; k < 7; k++){ var a = -Math.PI * (0.12 + 0.76 * k / 6); L.push(ln([cx + Math.cos(a) * 60, 50 + Math.sin(a) * 42], [cx + Math.cos(a) * 74, 50 + Math.sin(a) * 52], 2)); }
+    return L;
+  };
+
+  M.laurel = function(r){
+    var L = [], cx = 100, cy = 104, R = 62;
+    [-1, 1].forEach(function(side){
+      var stem = [];
+      for (var i = 0; i <= 30; i++){ var a = Math.PI / 2 + side * (0.25 + 2.35 * i / 30); stem.push([cx + Math.cos(a) * R, cy + Math.sin(a) * R]); }
+      L.push(stem);
+      for (var j = 2; j < 30; j += 3){
+        var a2 = Math.PI / 2 + side * (0.25 + 2.35 * j / 30), px = cx + Math.cos(a2) * R, py = cy + Math.sin(a2) * R;
+        var tng = a2 + side * Math.PI / 2;
+        [-1, 1].forEach(function(o){
+          var lean = tng + o * 0.75 * side, len = 16 - j * 0.18;
+          var tip = [px + Math.cos(lean) * len, py + Math.sin(lean) * len];
+          var nx = -Math.sin(lean) * 4.5, ny = Math.cos(lean) * 4.5, mx = (px + tip[0]) / 2, my = (py + tip[1]) / 2;
+          var leaf = bez([px, py], [mx + nx, my + ny], [mx + nx * 0.6, my + ny * 0.6], tip, 8).concat(bez(tip, [mx - nx * 0.6, my - ny * 0.6], [mx - nx, my - ny], [px, py], 8).slice(1));
+          if (o > 0) leaf.pen = 2;
+          L.push(leaf);
+        });
+      }
+    });
+    L.push(poly(star(cx, cy - 6, 20, 8, r() * 0.2 - 0.1), true));
+    add(L, hatch(star(cx, cy - 6, 20, 8, 0), 0.5, 3.4, 2, true));
+    L.push(poly([[cx - 16, cy + 60], [cx, cy + 66], [cx + 16, cy + 60], [cx + 22, cy + 80], [cx + 12, cy + 76], [cx + 6, cy + 84]]));
+    L.push(poly([[cx - 16, cy + 60], [cx - 22, cy + 80], [cx - 12, cy + 76], [cx - 6, cy + 84]]));
+    return L;
+  };
+
+  M.rosette = function(r){
+    var L = [], cx = 100, cy = 78, n = 26 + Math.floor(r() * 6);
+    var sc = [];
+    for (var i = 0; i <= n * 2; i++){ var a = TAU * i / (n * 2); var q = i % 2 ? 52 : 45; sc.push([cx + Math.cos(a) * q, cy + Math.sin(a) * q]); }
+    L.push(sc);
+    L.push(circ(cx, cy, 38, 60));
+    L.push(circ(cx, cy, 31, 60, 0, TAU, 2));
+    for (var k = 0; k < 4; k++) L.push(circ(cx, cy, 24 - k * 5.5, 40, 0, TAU, 2));
+    L.push(poly(star(cx, cy, 13, 5.5, 0), true));
+    [[-1, 1], [1, 1]].forEach(function(s){
+      var x = cx + s[0] * 14, tail = [[x - 13, cy + 44], [x + 13, cy + 44], [x + 13 + s[0] * 10, cy + 112], [x + s[0] * 5, cy + 102], [x - 13 + s[0] * 10, cy + 116]];
+      L.push(poly(tail, true));
+      add(L, hatch(tail, s[0] > 0 ? 1.1 : 2.0, 4.2, 2, true));
+    });
+    return L;
+  };
+
+  M.summit = function(r){
+    var L = [];
+    var pk = 92 + r() * 16;
+    var main = [[16, 168], [60, 112], [74, 122], [pk, 52], [128, 104], [140, 96], [184, 168]];
+    L.push(main);
+    var snow = [[pk - 16, 74], [pk, 52], [pk + 14, 72], [pk + 6, 78], [pk - 2, 70], [pk - 8, 80]];
+    L.push(poly(snow, true));
+    add(L, hatch(main, 0.6, 6, 2, false).filter(function(s){ return s[0][1] > 84 && s[1][1] > 84; }));
+    L.push(ln([pk, 52], [pk, 26])); L.push(poly([[pk, 26], [pk + 20, 32], [pk, 38]], false, 2));
+    for (var k = 0; k < 3; k++) L.push(waves(176 + k * 7, 14, 186, 1.6, 34 - k * 4, k, k ? 2 : 0));
+    var sx = 156, sy = 42;
+    L.push(circ(sx, sy, 13, 36));
+    for (var j = 1; j < 4; j++) L.push(circ(sx, sy, 13 - j * 3.4, 30, 0, TAU, 2));
+    return L;
+  };
+
+  M.rocket = function(r){
+    var L = [], cx = 100;
+    var body = [[cx, 18], [cx + 16, 42], [cx + 18, 112], [cx - 18, 112], [cx - 16, 42]];
+    var nose = bez([cx - 16, 44], [cx - 14, 30], [cx - 6, 22], [cx, 16], 12).concat(bez([cx, 16], [cx + 6, 22], [cx + 14, 30], [cx + 16, 44], 12).slice(1));
+    L.push(nose); L.push(ln([cx + 16, 44], [cx + 18, 112])); L.push(ln([cx - 16, 44], [cx - 18, 112])); L.push(ln([cx - 18, 112], [cx + 18, 112]));
+    add(L, hatch(nose.concat([[cx + 16, 44]]), 0.4, 3.2, 2, true));
+    L.push(ln([cx - 16, 44], [cx + 16, 44]));
+    L.push(circ(cx, 66, 9, 32)); L.push(circ(cx, 66, 5.5, 24, 0, TAU, 2));
+    L.push(poly([[cx - 18, 88], [cx - 34, 116], [cx - 34, 124], [cx - 18, 112]]));
+    L.push(poly([[cx + 18, 88], [cx + 34, 116], [cx + 34, 124], [cx + 18, 112]]));
+    var fl = [];
+    for (var i = 0; i <= 10; i++) fl.push([cx - 12 + i * 2.4, 114 + (i % 2 ? 22 + r() * 10 : 6)]);
+    fl.pen = 2; L.push(fl);
+    for (var k = 0; k < 6; k++){ var y = 146 + k * 7, rr = 5 + k * 1.6; L.push(circ(cx + Math.sin(k * 1.7) * 6, y, rr, 20)); }
+    for (var s = 0; s < 6; s++){ var x = 24 + r() * 152, yy = 20 + r() * 120; if (Math.abs(x - cx) < 40) x += x < cx ? -40 : 40; add(L, spark(x, yy, 3 + r() * 3, 2)); }
+    return L;
+  };
+
+  M.lighthouse = function(r){
+    var L = [], cx = 76 + r() * 10;
+    var tower = [[cx - 18, 160], [cx - 11, 66], [cx + 11, 66], [cx + 18, 160]];
+    L.push(poly(tower, true));
+    for (var b = 0; b < 3; b++){
+      var y0 = 80 + b * 28, y1 = y0 + 14, w0 = 11 + (y0 - 66) / 94 * 7, w1 = 11 + (y1 - 66) / 94 * 7;
+      var band = [[cx - w0, y0], [cx + w0, y0], [cx + w1, y1], [cx - w1, y1]];
+      add(L, hatch(band, 0, 2.4, 2, true));
+    }
+    L.push(poly([[cx - 15, 66], [cx + 15, 66], [cx + 15, 60], [cx - 15, 60]], true));
+    L.push(poly([[cx - 9, 60], [cx - 9, 44], [cx + 9, 44], [cx + 9, 60]]));
+    L.push(ln([cx - 3, 44], [cx - 3, 60])); L.push(ln([cx + 3, 44], [cx + 3, 60]));
+    L.push(poly([[cx - 12, 44], [cx, 32], [cx + 12, 44]], true));
+    for (var k = 0; k < 7; k++){ var a = -0.28 + k * 0.1; L.push(ln([cx + 10, 52], [cx + 10 + Math.cos(a) * 96, 52 + Math.sin(a) * 96], 2)); }
+    L.push(poly([[cx - 30, 160], [cx + 34, 160], [cx + 26, 152], [cx - 24, 150]]));
+    for (var w = 0; w < 4; w++) L.push(waves(168 + w * 7, 12, 188, 2.2, 26 + w * 3, w * 1.3, w % 2 ? 2 : 0));
+    return L;
+  };
+
+  M.plane = function(r){
+    var L = [];
+    /* a swooping trail with one loop in it, dashed, ending at the plane */
+    var base = bez([16, 168], [60, 196], [56, 96], [100, 100], 40).concat(bez([100, 100], [130, 103], [128, 64], [150, 54], 24).slice(1));
+    var li = 40, p0 = base[li], cR = 15 + r() * 4, cc = [p0[0], p0[1] - cR], loop = [];
+    for (var k = 1; k <= 36; k++){ var a = Math.PI / 2 + TAU * k / 36; loop.push([cc[0] + Math.cos(a) * cR, cc[1] + Math.sin(a) * cR]); }
+    var trail = base.slice(0, li + 1).concat(loop).concat(base.slice(li + 1));
+    for (var d = 0; d + 3 < trail.length; d += 5){ var sg = trail.slice(d, d + 3); sg.pen = 2; L.push(sg); }
+    var px = 152, py = 50, ang = -0.5, ca = Math.cos(ang), sa = Math.sin(ang);
+    function T(x, y){ return [px + x * ca - y * sa, py + x * sa + y * ca]; }
+    L.push(poly([T(-6, 2), T(40, -6), T(4, 14)], true));
+    L.push(poly([T(40, -6), T(8, 6), T(2, 26), T(4, 14)]));
+    add(L, hatch([T(40, -6), T(8, 6), T(2, 26)], ang + 1.2, 2.6, 2, true));
+    for (var m = 0; m < 3; m++) L.push(ln(T(-14 - m * 2, 4 + m * 5), T(-26 - m * 4, 6 + m * 7)));
+    L.push(ell(46, 46, 22, 8, 30)); L.push(ell(58, 40, 14, 7, 24, Math.PI, TAU));
+    L.push(ell(160, 156, 20, 7, 30)); L.push(ell(150, 151, 12, 6, 24, Math.PI, TAU));
+    return L;
+  };
+
+  M.balloon = function(r){
+    var L = [], cx = 100, cy = 72, R = 46;
+    var env = [];
+    for (var i = 0; i <= 48; i++){ var a = Math.PI * 0.82 + i / 48 * Math.PI * 1.36; env.push([cx + Math.cos(a) * R, cy + Math.sin(a) * R]); }
+    var lft = env[0], rgt = env[env.length - 1];
+    var outline = env.concat(bez(rgt, [cx + 34, cy + 52], [cx + 14, cy + 66], [cx + 10, cy + 76], 14).slice(1))
+      .concat([[cx - 10, cy + 76]]).concat(bez([cx - 10, cy + 76], [cx - 14, cy + 66], [cx - 34, cy + 52], lft, 14).slice(1));
+    L.push(outline);
+    for (var g = -2; g <= 2; g++){
+      var k = g / 2.6;
+      var gore = bez([cx + k * 6, cy - R], [cx + k * R * 1.6, cy - R * 0.6], [cx + k * R * 1.4, cy + 40], [cx + k * 9, cy + 76], 24);
+      if (g % 2) gore.pen = 2;
+      L.push(gore);
+    }
+    add(L, hatch([[cx - 41, cy + 8], [cx + 41, cy + 8], [cx + 38, cy + 22], [cx - 38, cy + 22]], 0.9, 3, 2, true).map(function(s){ return s; }));
+    L.push(ln([cx - 10, cy + 76], [cx - 9, cy + 96])); L.push(ln([cx + 10, cy + 76], [cx + 9, cy + 96]));
+    L.push(poly([[cx - 12, cy + 96], [cx + 12, cy + 96], [cx + 10, cy + 112], [cx - 10, cy + 112]], true));
+    L.push(ln([cx - 11, cy + 103], [cx + 11, cy + 103]));
+    var c1 = 30 + r() * 20;
+    L.push(ell(c1, 150, 24, 8, 30)); L.push(ell(c1 + 12, 144, 14, 8, 24, Math.PI, TAU));
+    L.push(ell(170 - r() * 10, 40, 18, 6, 26)); L.push(ell(176 - r() * 10, 36, 10, 5, 20, Math.PI, TAU));
+    return L;
+  };
+
+  M.fireworks = function(r){
+    var L = [];
+    var B = [[70 + r() * 10, 66, 40, 18], [140, 52 + r() * 10, 28, 14], [128, 120, 22, 12]];
+    B.forEach(function(b, bi){
+      var cx = b[0], cy = b[1], R = b[2], n = b[3];
+      L.push(bez([cx + (bi - 1) * 30, 196], [cx + (bi - 1) * 20, 160], [cx + 4, cy + 50], [cx, cy + 4], 18, bi === 1 ? 2 : 0));
+      for (var i = 0; i < n; i++){
+        var a = TAU * i / n + bi, r0 = R * 0.28, r1 = R * (0.8 + 0.2 * Math.sin(i * 2.7));
+        var s = []; for (var t = 0; t <= 6; t++){ var q = r0 + (r1 - r0) * t / 6; s.push([cx + Math.cos(a) * q, cy + Math.sin(a) * q + t * t * 0.18]); }
+        if ((i + bi) % 2) s.pen = 2; L.push(s);
+        var tip = s[s.length - 1]; L.push(circ(tip[0], tip[1] + 3, 1.4, 8, 0, TAU, s.pen));
+      }
+    });
+    for (var k = 0; k < 7; k++) add(L, spark(20 + r() * 160, 14 + r() * 150, 2 + r() * 2, k % 2 ? 2 : 0));
+    return L;
+  };
+
+  M.bridge = function(r){
+    var L = [], dy = 120, t1 = 56, t2 = 144;
+    L.push(ln([8, dy], [192, dy])); L.push(ln([8, dy + 6], [192, dy + 6]));
+    [t1, t2].forEach(function(x){
+      L.push(poly([[x - 5, 168], [x - 4, 40], [x + 4, 40], [x + 5, 168]]));
+      L.push(ln([x - 4, 62], [x + 4, 62])); L.push(ln([x - 4, 92], [x + 4, 92]));
+    });
+    function cab(x0, y0, x1, y1, sag){ var s = []; for (var i = 0; i <= 30; i++){ var t = i / 30; s.push([x0 + (x1 - x0) * t, y0 + (y1 - y0) * t + sag * 4 * t * (1 - t)]); } return s; }
+    var main = cab(t1, 42, t2, 42, 64); L.push(main);
+    L.push(cab(8, 106, t1, 42, -8)); L.push(cab(t2, 42, 192, 106, -8));
+    for (var i = 2; i < 30; i += 2){ var p = main[i]; L.push(ln(p, [p[0], dy], 2)); }
+    for (var w = 0; w < 5; w++) L.push(waves(144 + w * 9, 8, 192, 1.8, 22 + w * 4, w + r(), w % 2 ? 2 : 0));
+    return L;
+  };
+
+  M.bulb = function(r){
+    var L = [], cx = 100, cy = 78;
+    var g = [];
+    for (var i = 0; i <= 40; i++){ var a = Math.PI * 0.72 + i / 40 * Math.PI * 1.56; g.push([cx + Math.cos(a) * 40, cy + Math.sin(a) * 40]); }
+    var outline = bez([cx - 14, cy + 62], [cx - 16, cy + 46], [cx - 34, cy + 40], g[0], 10).concat(g.slice(1)).concat(bez(g[g.length - 1], [cx + 34, cy + 40], [cx + 16, cy + 46], [cx + 14, cy + 62], 10).slice(1));
+    L.push(outline);
+    for (var k = 0; k < 4; k++) L.push(poly([[cx - 14, cy + 64 + k * 7], [cx + 14, cy + 64 + k * 7]]));
+    L.push(poly([[cx - 8, cy + 90], [cx, cy + 96], [cx + 8, cy + 90]]));
+    L.push(ln([cx - 7, cy + 62], [cx - 8, cy + 18])); L.push(ln([cx + 7, cy + 62], [cx + 8, cy + 18]));
+    var f = []; for (var j = 0; j <= 12; j++) f.push([cx - 8 + j * 16 / 12, cy + 18 + (j % 2 ? -7 : 0)]); f.pen = 2; L.push(f);
+    for (var q = 0; q < 9; q++){ var a2 = Math.PI * (1.05 + q * 0.112); L.push(ln([cx + Math.cos(a2) * 50, cy + Math.sin(a2) * 50], [cx + Math.cos(a2) * (66 + (q % 2) * 8), cy + Math.sin(a2) * (66 + (q % 2) * 8)], 2)); }
+    add(L, hatch([[cx - 30, cy - 4], [cx - 24, cy - 24], [cx - 14, cy - 33], [cx - 18, cy - 12]], 0.9, 2.6, 2, true));
+    return L;
+  };
+
+  M.constellation = function(r){
+    var L = [];
+    var big = star(84, 86, 44, 18, r() * 0.3 - 0.15);
+    L.push(poly(big, true));
+    add(L, hatch(big, 0.45 + r() * 0.4, 3.6, 2, true));
+    var pts = [[150, 30], [172, 58], [160, 96], [178, 132], [142, 160], [96, 168]];
+    pts = pts.map(function(p){ return [p[0] + (r() - 0.5) * 10, p[1] + (r() - 0.5) * 10]; });
+    L.push(poly(pts, false, 2));
+    pts.forEach(function(p, i){ L.push(poly(star(p[0], p[1], 6 + (i % 2) * 3, 2.6, 0), true)); });
+    for (var k = 0; k < 8; k++) add(L, spark(14 + r() * 120, 150 + r() * 36, 1.5 + r() * 1.5, 2));
+    return L;
+  };
+
+  M.sailboat = function(r){
+    var L = [], cx = 96 + r() * 10;
+    L.push(poly([[cx - 46, 132], [cx + 52, 132], [cx + 38, 150], [cx - 36, 150]], true));
+    L.push(ln([cx, 132], [cx, 30]));
+    var main = [[cx + 3, 34], [cx + 3, 126], [cx + 54, 126]];
+    L.push(poly(main, true));
+    add(L, hatch(main, 1.2, 3.4, 2, true));
+    var jib = [[cx - 3, 40], [cx - 3, 126], [cx - 40, 126]];
+    L.push(poly(jib, true));
+    L.push(poly([[cx, 30], [cx + 14, 34], [cx, 38]], false, 2));
+    for (var w = 0; w < 5; w++) L.push(waves(152 + w * 8, 10, 190, 2.4 - w * 0.2, 30 + w * 4, w * 1.1 + r(), w % 2 ? 2 : 0));
+    var sx = 42, sy = 48; L.push(circ(sx, sy, 14, 36));
+    for (var k = 0; k < 10; k++){ var a = TAU * k / 10; L.push(ln([sx + Math.cos(a) * 19, sy + Math.sin(a) * 19], [sx + Math.cos(a) * 25, sy + Math.sin(a) * 25], 2)); }
+    return L;
+  };
+
+  M.sunrise = function(r){
+    var L = [], cx = 100, hz = 116;
+    for (var k = 0; k < 6; k++) L.push(circ(cx, hz, 34 - k * 6, 40, Math.PI, TAU, k % 2 ? 2 : 0));
+    for (var q = 0; q < 13; q++){ var a = Math.PI + Math.PI * (q + 0.5) / 13; L.push(ln([cx + Math.cos(a) * 42, hz + Math.sin(a) * 42], [cx + Math.cos(a) * (58 + (q % 2) * 14), hz + Math.sin(a) * (58 + (q % 2) * 14)], q % 2 ? 2 : 0)); }
+    L.push(ln([10, hz], [190, hz]));
+    for (var h = 0; h < 4; h++){
+      var y = hz + 10 + h * 14, s = [];
+      for (var x = 10; x <= 190; x += 3) s.push([x, y - Math.abs(Math.sin((x + h * 40 + r() * 6) / (42 + h * 8))) * (12 - h * 2)]);
+      if (h % 2) s.pen = 2; L.push(s);
+    }
+    return L;
+  };
+
+  M.compass = function(r){
+    var L = [], cx = 100, cy = 100, rot = r() * 0.3;
+    L.push(circ(cx, cy, 72, 72)); L.push(circ(cx, cy, 66, 72, 0, TAU, 2));
+    for (var t = 0; t < 72; t++){ var a = TAU * t / 72, q = t % 9 ? 62 : 56; L.push(ln([cx + Math.cos(a) * 66, cy + Math.sin(a) * 66], [cx + Math.cos(a) * q, cy + Math.sin(a) * q])); }
+    for (var i = 0; i < 8; i++){
+      var a2 = rot + Math.PI * i / 4 - Math.PI / 2, R = i % 2 ? 30 : 54, side = Math.PI / 4;
+      var tip = [cx + Math.cos(a2) * R, cy + Math.sin(a2) * R];
+      var l = [cx + Math.cos(a2 - side) * 9, cy + Math.sin(a2 - side) * 9], rr = [cx + Math.cos(a2 + side) * 9, cy + Math.sin(a2 + side) * 9];
+      L.push(poly([l, tip, rr], false));
+      L.push(ln([cx, cy], tip));
+      if (!(i % 2)) add(L, hatch([[cx, cy], tip, rr], a2 + 0.6, 2.6, 2, true));
+    }
+    L.push(circ(cx, cy, 4, 16));
+    return L;
+  };
+
+  var ORDER = ["trophy", "rocket", "laurel", "lighthouse", "balloon", "summit", "fireworks", "bridge",
+               "rosette", "plane", "bulb", "sailboat", "constellation", "sunrise", "compass"];
+  var LABEL = {};
+
+
+  /* ---------- the four services, each a picture of the work itself ----------
+     drawn on a 180 x 120 sheet */
+  var S = {};
+  S.brand = function(r){
+    var L = [];
+    /* an open brand guide: logo and colour chips on the left page,
+       type specimen and a layout grid on the right */
+    L.push(poly([[8, 14], [88, 10], [88, 110], [8, 112]], true));
+    L.push(poly([[92, 10], [172, 14], [172, 112], [92, 110]], true));
+    L.push(ln([90, 10], [90, 110]));
+    L.push(circ(32, 36, 12, 36)); L.push(poly([[24, 44], [32, 26], [40, 44]], false, 2));
+    L.push(ln([50, 30], [78, 30])); L.push(ln([50, 37], [72, 37])); L.push(ln([50, 44], [66, 44], 2));
+    var chips = [[16, 62], [34, 62], [52, 62], [70, 62]];
+    chips.forEach(function(c, i){
+      var sq = [[c[0], c[1]], [c[0] + 14, c[1]], [c[0] + 14, c[1] + 14], [c[0], c[1] + 14]];
+      L.push(poly(sq, true));
+      if (i < 3) add(L, hatch(sq, [0.78, 2.36, 0][i], [2, 2.4, 3][i], i === 1 ? 0 : 2, true));
+    });
+    for (var t = 0; t < 4; t++) L.push(ln([16, 88 + t * 6], [30 + (t % 2 ? 40 : 54), 88 + t * 6], t === 0 ? 2 : 0));
+    /* "Aa" in strokes */
+    L.push(poly([[100, 50], [112, 20], [124, 50]])); L.push(ln([105, 39], [119, 39]));
+    L.push(circ(136, 42, 8, 28, 0, TAU, 2)); L.push(ln([144, 33], [144, 50], 2));
+    L.push(ln([100, 58], [164, 58]));
+    for (var g = 0; g < 3; g++){
+      var x = 100 + g * 22, rect = [[x, 66], [x + 18, 66], [x + 18, 100], [x, 100]];
+      L.push(poly(rect, true));
+      if (g === 1) add(L, hatch([[x, 66], [x + 18, 66], [x + 18, 80], [x, 80]], 0.8, 2.6, 2, true));
+      else { L.push(ln([x + 3, 72], [x + 15, 72])); L.push(ln([x + 3, 77], [x + 12, 77])); }
+      L.push(ln([x + 3, 88], [x + 15, 88])); L.push(ln([x + 3, 93], [x + 10, 93]));
+    }
+    return L;
+  };
+  S.motion = function(r){
+    var L = [];
+    /* a strip of film, a frame playing, and the timeline under it with
+       keyframes and the ease curve between them */
+    L.push(poly([[6, 8], [174, 8], [174, 40], [6, 40]], true));
+    for (var h = 0; h < 13; h++){ var x = 12 + h * 13; L.push(poly([[x, 11], [x + 6, 11], [x + 6, 15], [x, 15]], true)); L.push(poly([[x, 33], [x + 6, 33], [x + 6, 37], [x, 37]], true)); }
+    for (var f = 0; f < 4; f++){
+      var fx = 10 + f * 41, cell = [[fx, 18], [fx + 37, 18], [fx + 37, 30], [fx, 30]];
+      L.push(poly(cell, true));
+      var bx = fx + 6 + f * 7;            /* a ball crossing the frames */
+      L.push(circ(bx, 24 - Math.sin(f / 3 * Math.PI) * 3, 3.4, 16, 0, TAU, 2));
+    }
+    L.push(poly([[64, 46], [116, 46], [116, 74], [64, 74]], true));
+    L.push(poly([[84, 52], [98, 60], [84, 68]], true, 2));
+    add(L, hatch([[84, 52], [98, 60], [84, 68]], 1.57, 2.4, 2, true));
+    L.push(ln([8, 106], [172, 106]));
+    for (var tk = 0; tk <= 16; tk++){ var tx = 8 + tk * 10.25; L.push(ln([tx, 106], [tx, tk % 4 ? 109 : 112])); }
+    var kx = [20, 70, 128, 162], ky = [99, 82, 90, 81];
+    var ease = [];
+    for (var s2 = 0; s2 + 1 < kx.length; s2++){
+      var seg = bez([kx[s2], ky[s2]], [kx[s2] + (kx[s2 + 1] - kx[s2]) * 0.55, ky[s2]], [kx[s2 + 1] - (kx[s2 + 1] - kx[s2]) * 0.55, ky[s2 + 1]], [kx[s2 + 1], ky[s2 + 1]], 16);
+      ease = ease.concat(s2 ? seg.slice(1) : seg);
+    }
+    ease.pen = 2; L.push(ease);
+    kx.forEach(function(x, i){ L.push(poly([[x, ky[i] - 4], [x + 4, ky[i]], [x, ky[i] + 4], [x - 4, ky[i]]], true)); });
+    return L;
+  };
+  S.ai = function(r){
+    var L = [];
+    /* a prompt goes in, the model branches it, three on-brand options come
+       out, and one is ticked: the human still picks */
+    var pr = [[6, 46], [56, 46], [56, 74], [6, 74]];
+    L.push(poly(pr, true));
+    L.push(ln([11, 54], [46, 54])); L.push(ln([11, 61], [38, 61])); L.push(ln([11, 68], [26, 68])); L.push(ln([29, 65], [29, 71], 2));
+    var cx = 92, cy = 60;
+    L.push(circ(cx, cy, 15, 40));
+    L.push(poly(star(cx, cy, 10, 3.4, 0).map(function(p, i){ return p; }), true, 2));
+    L.push(ln([56, 60], [77, 60])); L.push(poly([[72, 56], [77, 60], [72, 64]]));
+    var outs = [[124, 10], [124, 46], [124, 82]];
+    outs.forEach(function(o, i){
+      L.push(bez([cx + 15, cy], [cx + 26, cy], [o[0] - 14, o[1] + 14], [o[0], o[1] + 14], 16, i === 1 ? 2 : 0));
+      var fr = [[o[0], o[1]], [o[0] + 40, o[1]], [o[0] + 40, o[1] + 28], [o[0], o[1] + 28]];
+      L.push(poly(fr, true));
+      if (i === 0) { L.push(circ(o[0] + 12, o[1] + 10, 4, 16)); L.push(poly([[o[0] + 4, o[1] + 25], [o[0] + 18, o[1] + 14], [o[0] + 26, o[1] + 20], [o[0] + 36, o[1] + 12]])); }
+      if (i === 1) add(L, hatch([[o[0] + 4, o[1] + 4], [o[0] + 36, o[1] + 4], [o[0] + 36, o[1] + 24], [o[0] + 4, o[1] + 24]], 0.78, 3, 2, true));
+      if (i === 2) { L.push(poly([[o[0] + 8, o[1] + 22], [o[0] + 20, o[1] + 6], [o[0] + 32, o[1] + 22]], true)); }
+    });
+    L.push(circ(172, 60, 5.5, 20, 0, TAU, 2)); L.push(poly([[169, 60], [171.2, 62.6], [175.2, 57.4]], false, 2));
+    add(L, spark(70, 30, 3.5, 2)); add(L, spark(104, 90, 2.5)); add(L, spark(112, 30, 2, 2));
+    return L;
+  };
+  S.event = function(r){
+    var L = [];
+    /* a trade show booth: header sign, back wall with a screen, a counter,
+       a pull-up banner beside it, and the lights on it */
+    L.push(ln([4, 108], [176, 108]));
+    var wall = [[22, 104], [22, 36], [138, 36], [138, 104]];
+    L.push(poly(wall, false));
+    var head = [[16, 20], [144, 20], [144, 34], [16, 34]];
+    L.push(poly(head, true));
+    add(L, hatch(head, 0, 2.2, 2, true));
+    L.push(ln([22, 34], [22, 36])); L.push(ln([138, 34], [138, 36]));
+    var scr = [[56, 44], [104, 44], [104, 72], [56, 72]];
+    L.push(poly(scr, true)); L.push(poly([[76, 52], [86, 58], [76, 64]], true, 2));
+    L.push(ln([80, 72], [80, 78]));
+    var ctr = [[48, 82], [112, 82], [108, 106], [52, 106]];
+    L.push(poly(ctr, true)); add(L, hatch([[50, 88], [110, 88], [109, 94], [51, 94]], 0, 2.2, 2, true));
+    L.push(poly([[30, 46], [44, 46], [44, 78], [30, 78]], true)); L.push(ln([33, 52], [41, 52])); L.push(ln([33, 57], [39, 57]));
+    var ban = [[150, 30], [170, 30], [170, 104], [150, 104]];
+    L.push(poly(ban, true)); L.push(poly([[146, 104], [174, 104], [174, 108], [146, 108]], true));
+    L.push(circ(160, 44, 6, 20, 0, TAU, 2));
+    for (var t = 0; t < 5; t++) L.push(ln([154, 58 + t * 7], [154 + (t % 2 ? 10 : 13), 58 + t * 7]));
+    [40, 120].forEach(function(x){
+      L.push(ln([x, 4], [x, 10])); L.push(poly([[x - 4, 10], [x + 4, 10], [x + 3, 16], [x - 3, 16]], true));
+      for (var b = -1; b <= 1; b++) L.push(ln([x + b * 3, 17], [x + b * 14, 34], 2));
+    });
+    return L;
+  };
+
+  function svc(kind, seedish){
+    var rnd = P.rng(P.hash(String(seedish || kind)));
+    var lines = S[kind](rnd).filter(function(s){ return s && s.length > 1; });
+    var m = P.measure(lines); m.gen = kind; m.lines = lines; return m;
+  }
+  /* fill the service cards now, so the drawings are armed with the rest */
+  [].forEach.call(document.querySelectorAll(".svc-art[data-art]"), function(el){
+    var k = el.getAttribute("data-art"), pen = el.getAttribute("data-pen") || "0";
+    if (!S[k]) return;
+    var m = svc(k);
+    el.innerHTML = '<svg viewBox="0 0 180 120" aria-hidden="true" class="plot-art draw heroart ink' + pen + '" style="--pw:1.2">' + P.paths(m) + '</svg>';
+  });
+
+  function make(name, seedish){
+    var seed = typeof seedish === "number" ? seedish : P.hash(String(seedish));
+    var rnd = P.rng(seed ^ 0x2545F491);
+    var lines = M[name](rnd).filter(function(s){ return s && s.length > 1; });
+    var m = P.measure(lines);
+    m.gen = LABEL[name] || name; m.lines = lines; m.seed = seed;
+    return m;
+  }
+  /* the n-th plate on a wall: different subjects in order, no repeats
+     until every one has been used */
+  function pick(i, offset){ return ORDER[(i + (offset || 0)) % ORDER.length]; }
+
+  return { make: make, pick: pick, names: ORDER, M: M, S: S, svc: svc, kit: { ln: ln, poly: poly, circ: circ, ell: ell, bez: bez, hatch: hatch, star: star, spark: spark, waves: waves } };
+})();
+
+</script>
+
+<script>
+/* =====================================================================
    PLOTTED, page behaviour
    Owns the seed. Everything generative on the page reads from here, so
    the drawing in the machine, the drawing on the cover and the readout
@@ -2235,7 +2765,7 @@ window.Plot = (function(){
 
     reseed(Math.floor(Date.now() / 86400000) % 900000 + 1000);   /* a new piece each day */
 
-    document.querySelectorAll(".legend .swatch, .svc-card .swatch").forEach(fillSwatch);
+    document.querySelectorAll(".legend .swatch").forEach(fillSwatch);
 
     document.querySelectorAll(".count").forEach(function(c, i){
       var svg = document.createElement("span");
@@ -2481,6 +3011,7 @@ window.Plot = (function(){
       '<div class="lb-sub">' + escapeHtml(p.client) + '</div>' +
       '<div class="cs-main" style="flex:1 1 0; min-height:0;">' +
         '<iframe src="' + href + '#toolbar=1&navpanes=0" title="' + escapeHtml(p.title) + '"></iframe>' +
+        '<a class="cs-open-link" href="' + href + '" target="_blank" rel="noreferrer">Open PDF &#8599;</a>' +
       '</div>';
     lbOverlay.classList.add("open");
   }
@@ -2513,7 +3044,8 @@ window.Plot = (function(){
     var html;
     if (asset.type === 'pdf'){
       var src = 'assets/pdfs/' + asset.file + '#toolbar=1&navpanes=0';
-      html = '<iframe src="' + src + '" title="' + escapeHtml(asset.label) + '"></iframe>';
+      html = '<iframe src="' + src + '" title="' + escapeHtml(asset.label) + '"></iframe>' +
+             '<a class="cs-open-link" href="assets/pdfs/' + asset.file + '" target="_blank" rel="noreferrer">Open PDF &#8599;</a>';
     } else {
       var page = asset.pages[state.pageIdx] || asset.pages[0];
       html =
@@ -2899,12 +3431,22 @@ window.Plot = (function(){
       ? window.Plot.hash(String(awardsData[0].nominated_by || "")) % g.length : 0;
     return g[(i + off) % g.length];
   }
-  function sigFor(a, i){
+  /* Each plate is its own subject (a trophy, a rocket, a lighthouse...)
+     in its own ink, so no two neighbours look alike. The details are
+     seeded from whoever wrote the nomination, so a plate never changes. */
+  var INKS = [0, 1, 3, 2];
+  function artFor(a, i){
     var who = (a.nominated_by || ("nomination " + (i + 1))).trim();
-    var art = window.Plot.make(who, 200, 200, { gen: genFor(i) });
-    var pen = (window.Plot.hash(who) % 3) + 1;
-    return '<svg viewBox="0 0 200 200" aria-hidden="true" class="plot-art ink' + pen +
-           '" style="--pw:1.4">' + window.Plot.paths(art) + '</svg>';
+    if (window.Motifs){
+      var off = awardsData && awardsData.length ? window.Plot.hash(String(awardsData[0].nominated_by || "")) % window.Motifs.names.length : 0;
+      return { who: who, art: window.Motifs.make(window.Motifs.pick(i, off), who), pen: INKS[i % INKS.length] };
+    }
+    return { who: who, art: window.Plot.make(who, 200, 200, { gen: genFor(i) }), pen: (window.Plot.hash(who) % 3) + 1 };
+  }
+  function sigFor(a, i){
+    var f = artFor(a, i);
+    return '<svg viewBox="0 0 200 200" aria-hidden="true" class="plot-art ink' + f.pen +
+           '" style="--pw:1.4">' + window.Plot.paths(f.art) + '</svg>';
   }
 
   function renderWall(awards){
@@ -2918,9 +3460,7 @@ window.Plot = (function(){
     wall.innerHTML = awards.map(function(a, i){
       /* The drawing is seeded from the name of whoever wrote the
          nomination, so it is that person's and it never changes. */
-      var who = (a.nominated_by || ("nomination " + (i + 1))).trim();
-      var art = window.Plot.make(who, 200, 200, { gen: genFor(i) });
-      var pen = (window.Plot.hash(who) % 3) + 1;
+      var f = artFor(a, i), who = f.who, art = f.art, pen = f.pen;
       return '<button class="pcom rv" data-idx="' + i +
         '" aria-label="Read nomination ' + (i + 1) + ' of ' + awards.length + ', drawing generated from ' + esc(who) + '">' +
         '<span class="sig"><svg viewBox="0 0 200 200" aria-hidden="true" class="plot-art draw heroart ink' + pen +
