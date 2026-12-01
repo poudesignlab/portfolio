@@ -664,6 +664,28 @@ a.crow:hover .arw,button.crow:hover .arw{transform:translate(3px,-3px);color:var
   .rig{max-width:620px;}
   .cover .portrait{justify-self:start;width:100%;max-width:480px;}
 }
+/* ---------- section links in the top bar ----------
+   Wide screens get the links right in the bar, and the index button
+   steps aside; narrower screens keep the button. The section you are in
+   is underlined with the pink pen, drawn in from the left. */
+.rail-nav{display:none;}
+@media (min-width:1120px){
+  .rail-nav{display:flex;align-items:center;gap:clamp(14px,1.9vw,30px);margin-inline:auto;}
+  .rail-nav a{position:relative;padding:8px 0;font-size:13.5px;font-weight:500;letter-spacing:-.005em;color:var(--ink-2,#3a3940);
+    transition:color .2s var(--ease-ui);}
+  .rail-nav a::after{content:"";position:absolute;left:0;right:0;bottom:3px;height:2px;border-radius:2px;background:var(--pen1);
+    transform:scaleX(0);transform-origin:left center;transition:transform .45s var(--spring-soft,cubic-bezier(.16,1,.3,1));}
+  .rail-nav a:hover{color:var(--ink);}
+  .rail-nav a:hover::after{transform:scaleX(.35);}
+  .rail-nav a[aria-current="true"]{color:var(--ink);}
+  .rail-nav a[aria-current="true"]::after{transform:scaleX(1);}
+  .rail-nav a:focus-visible{outline:2px solid var(--pen3);outline-offset:3px;}
+  .burger{display:none;}
+}
+@media (min-width:1120px) and (max-width:1320px){
+  .rail-sub{display:none;}
+}
+@media (prefers-reduced-motion:reduce){ .rail-nav a::after{transition:none;} }
 @media (max-width:760px){
   .plots{grid-template-columns:1fr;}
   .frames{grid-template-columns:repeat(2,minmax(0,1fr));}
@@ -829,6 +851,14 @@ html.in-turn .sheet-face,html.in-turn .sheet-shade{will-change:opacity;}
     <span class="rail-name">Pou Soumphonphakdy</span>
     <span class="rail-sub">Graphic Designer &middot; Minneapolis</span>
   </button>
+  <nav class="rail-nav" aria-label="Sections">
+    <a href="#work">Work</a>
+    <a href="#studio">Studio</a>
+    <a href="#tools">Tools</a>
+    <a href="#services">Services</a>
+    <a href="#process">Process</a>
+    <a href="#recognition">Nominations</a>
+  </nav>
   <div class="rail-right">
     <a href="#contact" class="btn btn-pen">Get in touch</a>
     <button class="burger" id="burger" aria-label="Open index" aria-expanded="false" aria-controls="menu">
@@ -2895,6 +2925,40 @@ window.Motifs = (function(){
       ev.preventDefault(); scrollToEl(t);
     });
   });
+  /* the top bar marks the section you are in */
+  (function railNav(){
+    var links = [].slice.call(document.querySelectorAll(".rail-nav a"));
+    if (!links.length) return;
+    var marks = [], cur = null, ticking = false;
+    function measure(){
+      function read(){
+        return links.map(function(a){
+          var el = $(a.getAttribute("href"));
+          return { a: a, top: el && !el.hidden ? el.getBoundingClientRect().top + window.pageYOffset : Infinity };
+        });
+      }
+      /* read where each section really lives, not where a crossing has
+         carried it for the moment */
+      marks = window.__flight3d && window.__flight3d.flat ? window.__flight3d.flat(read) : read();
+    }
+    function update(){
+      ticking = false;
+      var y = window.pageYOffset + window.innerHeight * 0.4, on = null;
+      marks.forEach(function(m){ if (m.top <= y) on = m.a; });
+      if (on === cur) return;
+      if (cur) cur.removeAttribute("aria-current");
+      if (on) on.setAttribute("aria-current", "true");
+      cur = on;
+    }
+    function soon(){ if (!ticking){ ticking = true; requestAnimationFrame(update); } }
+    measure(); update();
+    window.addEventListener("scroll", soon, { passive: true });
+    window.addEventListener("resize", function(){ measure(); soon(); });
+    window.addEventListener("load", function(){ measure(); soon(); });
+    /* the work and nominations arrive from the sheet and change heights */
+    setInterval(function(){ if (!document.documentElement.classList.contains("in-turn")){ measure(); soon(); } }, 1500);
+  })();
+
   (function toTop(){
     function up(){ reduce ? window.scrollTo(0, 0) : scrollToEl(document.getElementById("top")); }
     var b = document.getElementById("backToTopBtn"); if (b) b.addEventListener("click", up);
@@ -4027,6 +4091,7 @@ window.Motifs = (function(){
     ev.forEach(function(e){ if (e.move) e.dt *= tScale; e.t0 = T; T += e.dt; e.t1 = T; });
     paths.forEach(function(p){ showInk(p, 0); });
     job = { svg: svg, paths: paths, ev: ev, T: T, t: -0.35, i: 0, lo: 0, down: false, color: paths[0].color };
+    if (isPlate(svg)) blastSetup(job);
     svg.classList.add("drawing");
     return true;
   }
@@ -4056,6 +4121,7 @@ window.Motifs = (function(){
     job.svg.classList.add("on");
     job.svg.__traced = job.t >= job.T;
     if (job.svg.id === "rigFlat") wantPlay = true;
+    if (job.svg.id === "portraitArt" && job.t >= job.T) wantBit = true;
     job = null;
   }
 
@@ -4064,6 +4130,7 @@ window.Motifs = (function(){
     var r = job.svg.getBoundingClientRect();
     /* if the reader has scrolled it away, finish it off and move on */
     if (r.bottom < -40 || r.top > vh + 40){ endJob(); return null; }
+    if (job.blast) return runBlast(dt, r);
     job.t += dt;
     if (job.t >= job.T){ endJob(); return null; }
     var tt = Math.max(0, job.t);
@@ -4440,6 +4507,9 @@ window.Motifs = (function(){
     hero.pointer = P(e.clientX, e.clientY);
     if (job || hero.state === "fly" || !onHim(e.clientX, e.clientY)) return;
     if (CALM){ if (!hero.act) startAct("wave", { side: e.clientX < hero.x ? -1 : 1 }); return; }
+    /* on the portrait: mid-scene a tap is the scene's to use; between
+       scenes it starts the next one */
+    if (bit){ if (!bit.stay){ if (bit.tap) bit.tap(bit); return; } if (startBit()) return; }
     hero.waveAt = performance.now();
     if (hero.act && hero.act.name === "pullup"){ BAR = null; hero.land = 1; }
     hero.restT = Math.max(hero.restT, 0.6);
@@ -4561,6 +4631,1370 @@ window.Motifs = (function(){
     if (job && job.svg === svg){ job.svg.classList.remove("drawing"); job = null; }
     if (play && play.svg === svg) endPlay();
   };
+
+  /* =================== the portrait: six bits ===================
+     Once the portrait is drawn he plays on it. Six scenes are dealt from
+     a shuffled deck, so every one comes round before any repeats: one
+     after he finishes drawing, the next when the reader taps him, and now
+     and then one when he has been standing about.
+
+     A scene is a list of phases. A posed phase names where his hips,
+     neck, head, hands and feet should be; springs carry him there, so a
+     change of pose is never a jump. The targets are kept relative to the
+     ground under him, which lets him travel without the springs lagging.
+     The portrait answers him: the eyes look, blink and wink, a brow goes
+     up, and whatever he adds to the drawing is drawn in ink. */
+  var NS = "http://www.w3.org/2000/svg";
+  var bit = null, wantBit = false, lastBitEnd = -1e9, bitDeck = [], lastBitName = "", ov = null;
+  var BITS = {}, BIT_OK = {}, BIT_NAMES = ["wink", "lounge", "polish", "slide", "press", "color"];
+  var FINE = !!(window.matchMedia && window.matchMedia("(hover: hover) and (pointer: fine)").matches);
+  var VIO = "#8B5CF6", BLU = "#3B82F6";
+
+  /* landmarks of the drawing, in its own viewBox (420 x 402) */
+  var TOP = [[108.3,143.3],[114.4,142.2],[120.4,141.2],[131,140.5],[148.1,140.6],[162.2,141.8],[177.4,144.2],
+    [185.5,146.4],[193.9,148.8],[203.8,152.5],[216.3,155.4],[222,156],[229.4,155.6],[244.3,151.9],[254.7,150],
+    [262.5,148.9],[275.1,148.5],[284.1,149.8],[290.1,150],[296.9,151],[308,152.9],[330.1,158.8],[342.7,163.3]];
+  var LOW_L = [[118.9,195.6],[127.7,198.9],[136.5,200.6],[141,202.6],[144.6,202.3],[150.8,202.8],[154.4,204.5],
+    [159.9,205],[169.8,204.4],[176.6,203.5],[186.1,200.2]];
+  var LOW_R = [[245.4,207.7],[255,211.3],[265,212.8],[275.6,214.4],[289.2,215.5],[305.8,215.4],[311,214.5],
+    [317.7,212.2],[323.9,206.7]];
+  var FLOOR = [[0,402],[420,402]];
+  var BROW_L = [[127,128],[135,124],[150,119.5],[165,117],[180,117],[192,120],[199,121.5],[206,121]];
+  var CLIMB = [[363,182.5],[359.5,178],[362.4,161],[366,133],[365.2,106],[360.6,86],[354.7,74],[347.2,64],
+    [329.6,44.4],[315,34.4],[300,26.2],[272,15],[250,9.4],[226,6],[212,6]];
+  var SLIDE = [[212,6],[205,6.9],[193,12.2],[177,22.1],[155,41],[141,55],[131,67],[125.4,77],[121.1,90],
+    [115.6,113],[112.7,131],[111.6,143.2]];
+
+  function pSvg(){ return document.getElementById("portraitArt"); }
+  function portraitReady(){ var s = pSvg(); return !!s && s.classList.contains("on") && !s.classList.contains("drawing"); }
+  function canBit(name){
+    if (CALM || !portraitReady() || play || job || swing) return false;
+    var r = pSvg().getBoundingClientRect();
+    if (!(r.top > 58 && r.bottom < vh - 2 && r.width > 150)) return false;
+    return !name || !BIT_OK[name] || BIT_OK[name](r);
+  }
+  /* the climb tops out at the crown: keep his head clear of the rail */
+  BIT_OK.slide = function(r){ return r.top + 6 * r.width / 420 - 58 * SCALE > 58; };
+
+  /* ---------- small maths ---------- */
+  function sm(u){ u = u < 0 ? 0 : u > 1 ? 1 : u; return u * u * (3 - 2 * u); }
+  function ramp(u, a, b){ return sm((u - a) / (b - a)); }
+  function bell(u, a, b, c, d){ return ramp(u, a, b) * (1 - ramp(u, c, d)); }
+  function pt(x, y){ return { x: x, y: y }; }
+  function polyY(poly, x){
+    for (var i = 1; i < poly.length; i++){
+      var a = poly[i - 1], b = poly[i];
+      if ((x - a[0]) * (x - b[0]) <= 0){ var t = (x - a[0]) / ((b[0] - a[0]) || 1); return a[1] + (b[1] - a[1]) * t; }
+    }
+    return Math.abs(x - poly[0][0]) < Math.abs(x - poly[poly.length - 1][0]) ? poly[0][1] : poly[poly.length - 1][1];
+  }
+  function polyLen(poly){ var L = 0; for (var i = 1; i < poly.length; i++) L += Math.hypot(poly[i][0] - poly[i - 1][0], poly[i][1] - poly[i - 1][1]); return L; }
+  function polyPt(poly, d){
+    if (d <= 0) return poly[0].slice();
+    for (var i = 1; i < poly.length; i++){
+      var a = poly[i - 1], b = poly[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (d <= L){ var u = L > 0 ? d / L : 1; return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u]; }
+      d -= L;
+    }
+    return poly[poly.length - 1].slice();
+  }
+  /* direction of travel, averaged over a short stretch so corners turn smoothly */
+  function polyTan(poly, d){
+    var L = polyLen(poly), a = polyPt(poly, Math.max(0, d - 7)), b = polyPt(poly, Math.min(L, d + 7));
+    var dx = b[0] - a[0], dy = b[1] - a[1], n = Math.hypot(dx, dy) || 1;
+    return pt(dx / n, dy / n);
+  }
+  function vbAt(B, x, y){ return pt(B.L + x * B.k, B.T + y * B.k); }
+  function toVb(B, p){ return [(p.x - B.L) / B.k, (p.y - B.T) / B.k]; }
+  function gp(B, x, y){ B.g = [x, y]; return vbAt(B, x, y); }
+  function headVb(B){
+    var p = lastPose ? lastPose.shoulder : pt(hero.x, hero.y - 42 * SCALE);
+    return toVb(B, pt(p.x, p.y - 13 * SCALE));
+  }
+  function lerpC(A, B2, t){ var o = {}; for (var k in A) o[k] = lerpP(A[k], B2[k], t); return o; }
+
+  /* ---------- poses ----------
+     A pose is a set of targets: pel (hips), nk (base of the neck), hd
+     (centre of the head), hL hR fL fR (hands and feet), and hints for
+     which way each knee and elbow should bend. Built from the same
+     proportions the figure is drawn with, so his own idle stance and a
+     standing pose here are the same shape. */
+  function body(G, o){
+    o = o || {};
+    var s = SCALE, f = o.f || 1, sd = o.side || 0, c = o.crouch || 0, T = o.T || 0, up = (o.lift || 0) * s;
+    var br = Math.sin(T * 2.1) * 0.5;
+    function M(fx, fy, px, py){ return pt(G.x + (fx + (px * f - fx) * sd) * s, G.y + (fy + (py - fy) * sd) * s - up); }
+    var C = {
+      pel: M(0, -27 + 9 * c, -0.5, -27 + 9 * c),
+      nk:  M(0, -46 + 10 * c + br, 1 + 3 * c, -46 + 10 * c + br),
+      hd:  M(0, -54.4 + 10 * c + br, 1.5 + 4 * c, -54.4 + 10 * c + br),
+      fL:  M(-5 - 2 * c, 0, 3, 0), fR: M(5 + 2 * c, 0, -3, 0),
+      hL:  M(-8 - 2 * c, -19 + 5 * c + br, 3, -24 + 6 * c), hR: M(8 + 2 * c, -19 + 5 * c + br, -2, -25 + 6 * c),
+      kL:  M(-11 - 5 * c, -12 + 4 * c, 7 + 5 * c, -14 + 5 * c), kR: M(11 + 5 * c, -12 + 4 * c, 5 + 5 * c, -14 + 5 * c),
+      eL:  M(-15, -30 + 6 * c, -5, -33 + 6 * c), eR: M(15, -30 + 6 * c, -6, -34 + 6 * c)
+    };
+    if (o.lift){ C.fL.y = Math.min(C.fL.y, G.y - up); C.fR.y = Math.min(C.fR.y, G.y - up); }
+    if (o.lean){
+      var L = o.lean * s * f, Ly = Math.abs(o.lean) * s;
+      C.nk.x += L; C.hd.x += L * 1.15; C.pel.x -= L * 0.25;
+      C.nk.y += Ly * 0.22; C.hd.y += Ly * 0.3;
+      C.hL.x += L * 0.5; C.hR.x += L * 0.5;
+    }
+    if (o.look) C.hd.x += o.look * s;
+    if (o.nod) C.hd.y += o.nod * s;
+    return C;
+  }
+  function shoulderOf(C){ return pt(C.nk.x, C.nk.y + 4 * SCALE); }
+  function setArm(C, side, H, out){
+    var s = SCALE, sh = shoulderOf(C), sg = side === "L" ? -1 : 1;
+    C["h" + side] = pt(H.x, H.y);
+    C["e" + side] = pt((sh.x + H.x) / 2 + sg * (out == null ? 6 : out) * s, (sh.y + H.y) / 2 + 5 * s);
+  }
+  /* reach for a point: lean into it when it is further than an arm */
+  function reachArm(C, side, H, maxLean, out){
+    var s = SCALE, sh = shoulderOf(C), dx = H.x - sh.x, dy = H.y - sh.y, d = Math.hypot(dx, dy), R = 22 * s;
+    if (d > R){
+      var m = Math.min(d - R, (maxLean == null ? 8 : maxLean) * s), ux = dx / d, uy = dy / d;
+      C.nk = pt(C.nk.x + ux * m, C.nk.y + uy * m * 0.7);
+      C.hd = pt(C.hd.x + ux * m * 1.1, C.hd.y + uy * m * 0.7);
+      C.pel = pt(C.pel.x + ux * m * 0.3, C.pel.y + Math.max(0, uy) * m * 0.3);
+      var o = side === "L" ? "R" : "L";
+      C["h" + o] = pt(C["h" + o].x + ux * m * 0.5, C["h" + o].y + uy * m * 0.5);
+    }
+    setArm(C, side, H, out);
+  }
+  function waveArm(C, side, t, k){
+    var s = SCALE, sh = shoulderOf(C), sg = side === "L" ? -1 : 1;
+    C["h" + side] = lerpP(C["h" + side], pt(sh.x + sg * (15 + Math.sin(t * 11) * 5) * s, sh.y - 19 * s), k);
+    C["e" + side] = lerpP(C["e" + side], pt(sh.x + sg * 17 * s, sh.y + 3 * s), k);
+  }
+  function hipsArms(C, k){
+    var s = SCALE;
+    ["L", "R"].forEach(function(sd){
+      var sg = sd === "L" ? -1 : 1;
+      C["h" + sd] = lerpP(C["h" + sd], pt(C.pel.x + sg * 6.5 * s, C.pel.y - 4 * s), k);
+      C["e" + sd] = lerpP(C["e" + sd], pt(C.pel.x + sg * 17 * s, C.pel.y - 12 * s), k);
+    });
+  }
+  function armsUp(C, k, t){
+    var s = SCALE, sh = shoulderOf(C), w = Math.sin((t || 0) * 7) * 1.2 * s;
+    C.hL = lerpP(C.hL, pt(sh.x - 13 * s, sh.y - 19 * s + w), k); C.hR = lerpP(C.hR, pt(sh.x + 13 * s, sh.y - 19 * s - w), k);
+    C.eL = lerpP(C.eL, pt(sh.x - 16 * s, sh.y - 6 * s), k); C.eR = lerpP(C.eR, pt(sh.x + 16 * s, sh.y - 6 * s), k);
+  }
+  /* a hand behind the back, as if reaching for something there */
+  function behind(C, side, f, k){
+    var s = SCALE;
+    C["h" + side] = lerpP(C["h" + side], pt(C.pel.x - f * 7 * s, C.pel.y - 6 * s), k);
+    C["e" + side] = lerpP(C["e" + side], pt(C.pel.x - f * 13 * s, C.pel.y - 16 * s), k);
+  }
+  function sitPose(G, t, kick){
+    var s = SCALE, k1 = kick * Math.max(0, Math.sin(t * 3.1)), k2 = kick * Math.max(0, Math.sin(t * 3.1 + Math.PI));
+    var hx = Math.sin(t * 0.9) * 1.4 * s;
+    return { pel: pt(G.x, G.y - 2 * s), nk: pt(G.x, G.y - 21 * s), hd: pt(G.x + hx, G.y - 29.4 * s),
+      hL: pt(G.x - 12 * s, G.y - 1 * s), hR: pt(G.x + 12 * s, G.y - 1 * s),
+      eL: pt(G.x - 16 * s, G.y - 12 * s), eR: pt(G.x + 16 * s, G.y - 12 * s),
+      fL: pt(G.x - 6 * s, G.y + 19 * s - k1 * 5 * s), fR: pt(G.x + 6 * s, G.y + 19 * s - k2 * 5 * s),
+      kL: pt(G.x - 10 * s, G.y + 2 * s), kR: pt(G.x + 10 * s, G.y + 2 * s) };
+  }
+  /* hanging from the ledge at G by one hand (or both), legs going */
+  function hangPose(G, t, both, flail){
+    var s = SCALE, sw = Math.sin(t * 3.4) * 2.2 * s * (0.4 + 0.6 * flail);
+    var sh = pt(G.x - 1 * s + sw * 0.3, G.y + 20.5 * s), nk = pt(sh.x, sh.y - 4 * s), pel = pt(nk.x + sw * 0.6, nk.y + 19 * s);
+    var a = Math.sin(t * 13) * flail, b = Math.sin(t * 13 + 2.1) * flail;
+    return { pel: pel, nk: nk, hd: pt(nk.x - 0.5 * s, nk.y - 8.4 * s),
+      hR: pt(G.x + 3 * s, G.y), eR: pt(G.x + 11 * s, G.y + 11 * s),
+      hL: both ? pt(G.x - 5 * s, G.y) : pt(G.x - 15 * s + a * 4 * s, G.y + 13 * s + b * 4 * s),
+      eL: both ? pt(G.x - 13 * s, G.y + 11 * s) : pt(G.x - 17 * s, G.y + 22 * s),
+      fL: pt(pel.x - 4 * s + a * 7 * s, pel.y + 26 * s - Math.abs(a) * 6 * s),
+      fR: pt(pel.x + 4 * s + b * 7 * s, pel.y + 26 * s - Math.abs(b) * 6 * s),
+      kL: pt(pel.x - 3 * s, pel.y + 14 * s), kR: pt(pel.x + 6 * s, pel.y + 13 * s) };
+  }
+  /* halfway up: chest at the ledge, one knee coming over */
+  function mantlePose(G){
+    var s = SCALE;
+    return { pel: pt(G.x - 1 * s, G.y + 15 * s), nk: pt(G.x, G.y - 2 * s), hd: pt(G.x, G.y - 10.4 * s),
+      hL: pt(G.x - 7 * s, G.y), hR: pt(G.x + 7 * s, G.y), eL: pt(G.x - 15 * s, G.y - 4 * s), eR: pt(G.x + 15 * s, G.y - 4 * s),
+      fL: pt(G.x - 5 * s, G.y + 38 * s), fR: pt(G.x + 9 * s, G.y + 6 * s), kL: pt(G.x - 7 * s, G.y + 30 * s), kR: pt(G.x + 14 * s, G.y + 8 * s) };
+  }
+  /* sitting on a slope and riding it; on a near drop he comes upright */
+  function slidePose(G, tv, t, arms){
+    var s = SCALE, f = tv.x < 0 ? -1 : 1, n = pt(tv.y, -tv.x);
+    if (n.y > 0) n = pt(-n.x, -n.y);
+    function Q(a, u){ return pt(G.x + (tv.x * a + n.x * u) * s, G.y + (tv.y * a + n.y * u) * s); }
+    var pel = Q(0, 3), nk = pt(pel.x - tv.x * 2.5 * s, pel.y - 19 * s), sh = pt(nk.x, nk.y + 4 * s);
+    var wob = Math.sin(t * 9) * 1.5 * s;
+    var C = { pel: pel, nk: nk, hd: pt(nk.x - tv.x * 1.2 * s, nk.y - 8.4 * s),
+      fL: Q(26, 3), fR: Q(24.5, 1.5), kL: Q(13, 9), kR: Q(12, 8),
+      hL: lerpP(Q(-4, 6), pt(sh.x - f * 7 * s, sh.y - 17 * s - wob), arms),
+      hR: lerpP(Q(4, 6), pt(sh.x + f * 9 * s, sh.y - 18 * s + wob), arms),
+      eL: pt(sh.x - f * 13 * s, sh.y - 6 * s), eR: pt(sh.x + f * 14 * s, sh.y - 7 * s) };
+    var steep = ramp(Math.abs(tv.y), 0.82, 0.96);
+    if (steep > 0){
+      var U = body(pt(G.x + n.x * 2 * s, G.y), { f: f, side: 1, crouch: 0.35 });
+      armsUp(U, 1, t);
+      C = lerpC(C, U, steep);
+    }
+    return C;
+  }
+  /* a posed walk: the legs step with the distance covered */
+  function walkLegs(C, G, f, ph, k){
+    var s = SCALE, STR = 19 * s * k;
+    function foot(q){
+      var t = q - Math.floor(q);
+      if (t < 0.5) return pt(G.x + (STR / 2 - STR * (t / 0.5)) * f, G.y);
+      var u = (t - 0.5) / 0.5;
+      return pt(G.x + (-STR / 2 + STR * u) * f, G.y - Math.sin(u * Math.PI) * 7 * s * k);
+    }
+    C.fL = foot(ph); C.fR = foot(ph + 0.5);
+    C.kL = pt(C.fL.x + f * 9 * s, (C.pel.y + C.fL.y) / 2); C.kR = pt(C.fR.x + f * 9 * s, (C.pel.y + C.fR.y) / 2);
+    var bob = Math.abs(Math.sin(ph * Math.PI * 2)) * 1.4 * s * k;
+    C.pel.y -= bob; C.nk.y -= bob; C.hd.y -= bob;
+  }
+
+  /* ---------- springs ---------- */
+  var SPK = { pel: 21, nk: 21, hd: 19, hL: 30, hR: 30, fL: 27, fR: 27, kL: 24, kR: 24, eL: 24, eR: 24 };
+  function spring(st, tg, w, dt){
+    var n = Math.max(1, Math.ceil(dt / 0.006)), h = dt / n, k = w * w, c = 2 * w;
+    for (var i = 0; i < n; i++){
+      st.vx += (k * (tg.x - st.x) - c * st.vx) * h; st.vy += (k * (tg.y - st.y) - c * st.vy) * h;
+      st.x += st.vx * h; st.y += st.vy * h;
+    }
+  }
+  /* A knee or elbow can bend two ways. When a pose asks for the other
+     way, the joint does not flick across: it straightens and bends back
+     the new way over a fifth of a second, as a real arm or leg does. */
+  function ikSide(key, a, b, l1, l2, hint, dt){
+    var j1 = ik(a.x, a.y, b.x, b.y, l1, l2, 1), j2 = ik(a.x, a.y, b.x, b.y, l1, l2, -1);
+    var want = Math.hypot(j1.x - hint.x, j1.y - hint.y) <= Math.hypot(j2.x - hint.x, j2.y - hint.y) ? 1 : -1;
+    var sd = ov.side[key];
+    sd = (sd == null || dt == null) ? want : sd + (want - sd) * (1 - Math.exp(-dt * 13));
+    ov.side[key] = sd;
+    var mx = (j1.x + j2.x) / 2, my = (j1.y + j2.y) / 2;
+    return pt(mx + (j1.x - mx) * sd, my + (j1.y - my) * sd);
+  }
+  function spring1(o, kx, kv, tg, w, dt){
+    var n = Math.max(1, Math.ceil(dt / 0.006)), h = dt / n, k = w * w, c = 2 * w;
+    for (var i = 0; i < n; i++){ o[kv] += (k * (tg - o[kx]) - c * o[kv]) * h; o[kx] += o[kv] * h; }
+  }
+  function jointsOf(S, G, dt){
+    var s = SCALE;
+    function A(k){ return pt(G.x + S[k].x, G.y + S[k].y); }
+    var pel = A("pel"), nk = A("nk"), sh = pt(nk.x, nk.y + 4 * s), fL = A("fL"), fR = A("fR"), hL = A("hL"), hR = A("hR");
+    return { pelvis: pel, neck: nk, shoulder: sh, head: A("hd"), fL: fL, fR: fR, hL: hL, hR: hR,
+      kneeL: ikSide("kL", pel, fL, 14.5 * s, 14.5 * s, A("kL"), dt), kneeR: ikSide("kR", pel, fR, 14.5 * s, 14.5 * s, A("kR"), dt),
+      elbL: ikSide("eL", sh, hL, 12 * s, 12 * s, A("eL"), dt), elbR: ikSide("eR", sh, hR, 12 * s, 12 * s, A("eR"), dt) };
+  }
+  /* the posed figure, blended over his own: w eases in and out */
+  function ovStep(dt, C, G, front, snap, props){
+    if (!C){
+      if (ov){
+        ov.w += (0 - ov.w) * (1 - Math.exp(-dt * 7));
+        ov.props = props || null;
+        if (G) ov.J = jointsOf(ov.S, G, dt);
+        if (ov.w < 0.004) ov = null;
+      }
+      return;
+    }
+    if (!ov) ov = { S: {}, side: {}, w: 0, front: front, J: null, props: null };
+    var fresh = ov.w < 0.03;
+    ov.w += (1 - ov.w) * (1 - Math.exp(-dt * 9));
+    ov.front += (front - ov.front) * (1 - Math.exp(-dt * 8));
+    var s = SCALE;
+    for (var k in C){
+      if (k === "hL" || k === "hR") continue;
+      var tg = pt(C[k].x - G.x, C[k].y - G.y), st = ov.S[k];
+      if (!st || fresh || (snap && snap.indexOf(k) >= 0)){ ov.S[k] = { x: tg.x, y: tg.y, vx: 0, vy: 0 }; continue; }
+      spring(st, tg, SPK[k] || 24, dt);
+    }
+    /* Hands are carried by the shoulder and swing round it: their spring
+       works in distance and angle from the shoulder, so a hand going from
+       the hip to overhead travels an arc instead of a line through the
+       body, and the elbow never has to whip round. */
+    var shC = pt(ov.S.nk.x, ov.S.nk.y + 4 * s), shT = pt(C.nk.x - G.x, C.nk.y + 4 * s - G.y);
+    ["hL", "hR"].forEach(function(k){
+      var tg = pt(C[k].x - G.x, C[k].y - G.y), q = ov.S[k + "p"];
+      var snapK = fresh || !q || (snap && snap.indexOf(k) >= 0);
+      if (snapK){
+        var dx0 = tg.x - shC.x, dy0 = tg.y - shC.y;
+        ov.S[k + "p"] = { r: Math.hypot(dx0, dy0), a: Math.atan2(dy0, dx0), vr: 0, va: 0 };
+        ov.S[k] = { x: tg.x, y: tg.y, vx: 0, vy: 0 };
+        return;
+      }
+      var dx = tg.x - shT.x, dy = tg.y - shT.y, r = Math.hypot(dx, dy), a = Math.atan2(dy, dx);
+      while (a - q.a > Math.PI) a -= Math.PI * 2;
+      while (a - q.a < -Math.PI) a += Math.PI * 2;
+      spring1(q, "r", "vr", r, SPK[k], dt); spring1(q, "a", "va", a, SPK[k], dt);
+      ov.S[k] = { x: shC.x + Math.cos(q.a) * q.r, y: shC.y + Math.sin(q.a) * q.r, vx: 0, vy: 0 };
+    });
+    ov.props = props; ov.J = jointsOf(ov.S, G, fresh ? null : dt);
+  }
+
+  /* ---------- props, drawn on the figure's canvas ---------- */
+  function drawProps(layer, J){
+    if (!ov || !ov.props || !ov.props.length || !J) return;
+    var s = SCALE, al = Math.min(1, ov.w * 1.5);
+    ov.props.forEach(function(p){
+      if ((p.layer || "front") !== layer) return;
+      var a = (p.a == null ? 1 : p.a) * al;
+      if (a <= 0.01) return;
+      ctx.save(); ctx.globalAlpha = a; ctx.lineCap = "round"; ctx.lineJoin = "round";
+      var h, c;
+      if (p.kind === "pen"){
+        h = J[p.hand];
+        ctx.beginPath(); ctx.arc(h.x, h.y, 3.4 * s, 0, Math.PI * 2); ctx.fillStyle = HALO; ctx.fill();
+        ctx.beginPath(); ctx.arc(h.x, h.y, 2.3 * s, 0, Math.PI * 2);
+        if (p.down){ ctx.fillStyle = p.color; ctx.fill(); }
+        else { ctx.strokeStyle = p.color; ctx.lineWidth = 1.3 * s; ctx.stroke(); }
+      } else if (p.kind === "loupe"){
+        h = J[p.hand]; var R = 5.6 * s * (0.55 + 0.45 * Math.min(1, p.a == null ? 1 : p.a));
+        c = pt(h.x + p.f * 2.5 * s, h.y - 7.5 * s);
+        var dx = h.x - c.x, dy = h.y - c.y, dl = Math.hypot(dx, dy) || 1;
+        ctx.strokeStyle = INK; ctx.lineWidth = 2.2 * s;
+        ctx.beginPath(); ctx.moveTo(c.x + dx / dl * R, c.y + dy / dl * R); ctx.lineTo(h.x + dx / dl * 2 * s, h.y + dy / dl * 2 * s); ctx.stroke();
+        ctx.beginPath(); ctx.arc(c.x, c.y, R, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(59,130,246,.16)"; ctx.fill();
+        ctx.lineWidth = 1.7 * s; ctx.stroke();
+        ctx.beginPath(); ctx.arc(c.x, c.y, R * 0.62, Math.PI * 1.08, Math.PI * 1.42);
+        ctx.strokeStyle = "rgba(255,255,255,.95)"; ctx.lineWidth = 1.2 * s; ctx.stroke();
+      } else if (p.kind === "cloth"){
+        h = J[p.hand]; var nk = J.neck;
+        ctx.strokeStyle = PEN1; ctx.lineWidth = 3 * s; ctx.globalAlpha = a * 0.8;
+        ctx.beginPath(); ctx.moveTo(nk.x - p.f * 3 * s, nk.y + 2 * s);
+        ctx.quadraticCurveTo((nk.x + h.x) / 2, Math.max(nk.y, h.y) + 7 * s, h.x, h.y); ctx.stroke();
+        ctx.globalAlpha = a;
+        ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(p.ang || 0);
+        ctx.beginPath(); ctx.ellipse(0, 0, 3.6 * s, 2.6 * s, 0, 0, Math.PI * 2);
+        ctx.fillStyle = PEN1; ctx.fill(); ctx.strokeStyle = "rgba(150,18,84,.7)"; ctx.lineWidth = 1 * s; ctx.stroke();
+        ctx.restore();
+      } else if (p.kind === "stamp"){
+        var m = lerpP(J.hL, J.hR, 0.5), kr = 3.8 * s, nkH = 4.5 * s, bw = p.bw, bh = p.bh;
+        var top = m.y + kr + nkH;
+        ctx.fillStyle = "#FAF9F5"; ctx.strokeStyle = INK; ctx.lineWidth = 1.5 * s;
+        ctx.beginPath(); ctx.rect(m.x - 2 * s, m.y, 4 * s, top - m.y); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.rect(m.x - bw / 2, top, bw, bh); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = PEN1; ctx.beginPath(); ctx.rect(m.x - bw / 2 + 1.5 * s, top + bh - 2.6 * s, bw - 3 * s, 2.2 * s); ctx.fill();
+        ctx.beginPath(); ctx.arc(m.x, m.y, kr, 0, Math.PI * 2); ctx.fillStyle = HALO; ctx.fill(); ctx.strokeStyle = INK; ctx.stroke();
+      } else if (p.kind === "tap" || p.kind === "thunk"){
+        var big = p.kind === "thunk", age = p.age / (big ? 0.3 : 0.22), n = big ? 3 : 3;
+        ctx.globalAlpha = a * (1 - age); ctx.strokeStyle = INK; ctx.lineWidth = (big ? 1.4 : 1.1) * s;
+        [-1, 1].forEach(function(sd){
+          for (var i = 0; i < n; i++){
+            var ang = (big ? -0.55 + i * 0.55 : -0.9 + i * 0.9) + (sd < 0 ? Math.PI : 0);
+            var r0 = (big ? 4 : 3) * s + age * 5 * s, r1 = r0 + (big ? 5 : 3.5) * s;
+            var ox = big ? sd * p.w / 2 : 0, oy = big ? 0 : 0;
+            ctx.beginPath(); ctx.moveTo(p.x + ox + Math.cos(ang) * r0, p.y + oy + Math.sin(ang) * r0);
+            ctx.lineTo(p.x + ox + Math.cos(ang) * r1, p.y + oy + Math.sin(ang) * r1); ctx.stroke();
+          }
+        });
+      } else if (p.kind === "orb" || p.kind === "beam"){
+        drawEnergy(p, J);
+      } else if (p.kind === "puff"){
+        ctx.strokeStyle = "rgba(59,130,246,.8)"; ctx.lineWidth = 1.1 * s;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.restore();
+    });
+  }
+
+  /* ---------- the portrait's own side: eyes, brows, and added ink ---------- */
+  var EYE = {
+    L: { c: [163, 166.5], lid: 174.2, pup: [169, 170, 171, 172], up: [166, 454], crease: [168], low: [167], brow: [] },
+    R: { c: [275, 178.5], lid: 187.2, pup: [176, 177, 178, 179], up: [173, 455], crease: [175], low: [174], brow: [] }
+  };
+  for (var bi = 5; bi < 45; bi++) EYE.L.brow.push(bi);
+  for (var bj = 45; bj < 85; bj++) EYE.R.brow.push(bj);
+  var FX = { ok: null, g: null, adds: [], cmd: null, glint: null, following: false,
+    off: { L: { x: 0, y: 0, vx: 0, vy: 0 }, R: { x: 0, y: 0, vx: 0, vy: 0 } },
+    wink: { L: 0, R: 0 }, brow: { L: 0, R: 0 }, blT: 3, bl: -1 };
+  function dPts(el){
+    var n = (el.getAttribute("d") || "").replace(/[ML]/g, " ").trim().split(/[\s,]+/).map(Number), out = [];
+    for (var i = 0; i + 1 < n.length; i += 2) out.push([n[i], n[i + 1]]);
+    return out;
+  }
+  function hull(P0){
+    var P = P0.slice().sort(function(a, b){ return a[0] - b[0] || a[1] - b[1]; });
+    function cr(o, a, b){ return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]); }
+    var lo = [], hi = [], i;
+    for (i = 0; i < P.length; i++){ while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], P[i]) <= 0) lo.pop(); lo.push(P[i]); }
+    for (i = P.length - 1; i >= 0; i--){ while (hi.length >= 2 && cr(hi[hi.length - 2], hi[hi.length - 1], P[i]) <= 0) hi.pop(); hi.push(P[i]); }
+    lo.pop(); hi.pop();
+    return lo.concat(hi);
+  }
+  function fxInit(){
+    if (FX.ok !== null) return FX.ok;
+    var s = pSvg();
+    if (!s || !portraitReady()) return false;
+    FX.ok = false;
+    var ps = [].filter.call(s.children, function(n){ return n.tagName.toLowerCase() === "path"; });
+    if (ps.length < 456) return false;
+    try {
+      var b = ps[169].getBBox(), b2 = ps[176].getBBox();
+      if (Math.abs(b.x + b.width / 2 - 163) > 6 || Math.abs(b2.x + b2.width / 2 - 275) > 6) return false;
+    } catch (e){ return false; }
+    ["L", "R"].forEach(function(k){
+      var E = EYE[k];
+      ["pup", "up", "crease", "low", "brow"].forEach(function(n){ E[n + "El"] = E[n].map(function(i){ return ps[i]; }); });
+    });
+    var g = document.createElementNS(NS, "g");
+    g.setAttribute("class", "pb-fx"); g.setAttribute("aria-hidden", "true");
+    var defs = document.createElementNS(NS, "defs"), cp = document.createElementNS(NS, "clipPath");
+    cp.setAttribute("id", "pbLens");
+    [hull(dPts(ps[92])), hull(dPts(ps[99]).concat(dPts(ps[101]), dPts(ps[102])))].forEach(function(H){
+      var cx = 0, cy = 0; H.forEach(function(p){ cx += p[0]; cy += p[1]; }); cx /= H.length; cy /= H.length;
+      var pg = document.createElementNS(NS, "polygon");
+      pg.setAttribute("points", H.map(function(p){ return (cx + (p[0] - cx) * 0.92).toFixed(1) + "," + (cy + (p[1] - cy) * 0.92).toFixed(1); }).join(" "));
+      cp.appendChild(pg);
+    });
+    defs.appendChild(cp); g.appendChild(defs); s.appendChild(g);
+    FX.g = g; FX.ok = true;
+    return true;
+  }
+  function f2(v){ return (Math.round(v * 100) / 100).toString(); }
+  function setTr(list, tr){
+    if (list.__tr === tr) return;
+    list.__tr = tr;
+    list.forEach(function(el){ el.setAttribute("transform", tr); });
+  }
+  function fxApply(blink){
+    ["L", "R"].forEach(function(k){
+      var E = EYE[k], w = Math.max(FX.wink[k], blink), o = FX.off[k], br = FX.brow[k], py = E.lid;
+      function sc(v){ return "translate(0," + f2(py) + ") scale(1," + f2(v) + ") translate(0," + f2(-py) + ")"; }
+      var lift = "translate(0," + f2(Math.min(0, o.y) * 0.5 * (1 - w)) + ") ";
+      setTr(E.upEl, lift + sc(1 - 0.93 * w));
+      setTr(E.pupEl, sc(Math.max(0.03, 1 - w)) + " translate(" + f2(o.x) + "," + f2(o.y) + ")");
+      setTr(E.creaseEl, lift + sc(1 - 0.45 * w));
+      setTr(E.lowEl, "translate(0," + f2(-1.3 * w) + ")");
+      setTr(E.browEl, "translate(0," + f2(-br + 1.6 * w) + ")");
+    });
+  }
+  function fxStep(dt){
+    if (FX.ok === false || !portraitReady()) return;
+    if (FX.ok === null && !fxInit()) return;
+    var cmd = FX.cmd || {}, gz = cmd.gaze || null;
+    if (!gz && !bit && FINE && hero.pointer){
+      var r = pSvg().getBoundingClientRect(), p = hero.pointer;
+      if (p.x > r.left - 60 && p.x < r.right + 60 && p.y > r.top - 60 && p.y < r.bottom + 60)
+        gz = [(p.x - r.left) / r.width * 420, (p.y - r.top) / r.width * 420];
+    }
+    FX.following = !!gz;
+    ["L", "R"].forEach(function(k){
+      var E = EYE[k], tx = 0, ty = 0;
+      if (gz){
+        var dx = gz[0] - E.c[0], dy = gz[1] - E.c[1];
+        tx = 8 * Math.tanh(dx / 60); ty = dy > 0 ? 2.3 * Math.tanh(dy / 50) : 1.4 * Math.tanh(dy / 50);
+      }
+      spring(FX.off[k], pt(tx, ty), 15, dt);
+      var wt = cmd.wink && cmd.wink[k] != null ? cmd.wink[k] : 0;
+      FX.wink[k] += (wt - FX.wink[k]) * (1 - Math.exp(-dt * (wt > FX.wink[k] ? 45 : 28)));
+      var bt = cmd.brow && cmd.brow[k] != null ? cmd.brow[k] : 0;
+      FX.brow[k] += (bt - FX.brow[k]) * (1 - Math.exp(-dt * 11));
+    });
+    /* blinks, only while the eyes are doing something */
+    FX.blT -= dt;
+    if (FX.bl >= 0){ FX.bl += dt; if (FX.bl > 0.27) FX.bl = -1; }
+    else if ((bit || FX.following) && FX.blT <= 0 && !(cmd.wink)){ FX.bl = 0; FX.blT = rr(2.4, 5.6); }
+    var b = 0;
+    if (FX.bl >= 0){ var q = FX.bl; b = q < 0.075 ? sm(q / 0.075) : q < 0.11 ? 1 : 1 - sm((q - 0.11) / 0.15); }
+    fxApply(b);
+  }
+  function fxAdd(el){ FX.g.appendChild(el); FX.adds.push(el); return el; }
+  function fxPath(d, color, w){
+    if (!FX.g) return null;
+    var p = document.createElementNS(NS, "path");
+    p.setAttribute("d", d); p.setAttribute("class", "pb-add");
+    p.style.stroke = color; p.style.strokeWidth = String(w || 1.3);
+    p.style.transition = "none"; p.style.strokeDashoffset = "0"; p.style.strokeDasharray = "0 1000000";
+    fxAdd(p);
+    try { p.__L = p.getTotalLength(); } catch (e){ p.__L = 30; }
+    return p;
+  }
+  function fxDraw(p, frac){
+    if (!p) return;
+    frac = Math.max(0, Math.min(1, frac));
+    if (frac >= 1){ p.style.strokeDasharray = "none"; return; }
+    var m = p.getScreenCTM(), sc = m ? Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)) : 1;
+    p.style.strokeDasharray = (p.__L * frac * sc).toFixed(2) + " 1000000";
+  }
+  function fxFog(x, y){
+    if (!FX.g) return null;
+    var g = document.createElementNS(NS, "g");
+    g.setAttribute("class", "pb-add");
+    g.innerHTML = [[0, 0, 4.5], [-6, 2.5, 3], [5.5, 3, 3.4], [-2, -4.5, 2.6], [3.5, -4, 2.2], [-4, 6, 2.1], [1, 6.5, 2.4]].map(function(c){
+      return '<circle cx="' + (x + c[0]) + '" cy="' + (y + c[1]) + '" r="' + c[2] + '" style="stroke:' + BLU + ';stroke-width:.8;stroke-dasharray:2 2.2"/>';
+    }).join("");
+    g.style.opacity = "0"; g.style.transition = "none";
+    return fxAdd(g);
+  }
+  function fxStamp(cx, cy){
+    if (!FX.g) return null;
+    var g = document.createElementNS(NS, "g");
+    g.setAttribute("class", "pb-add pb-stamp");
+    g.setAttribute("transform", "rotate(-5 " + cx + " " + cy + ")");
+    g.style.color = "var(--pen1)";
+    var x0 = cx - 37, y0 = cy - 11.5;
+    g.innerHTML =
+      '<rect x="' + x0 + '" y="' + y0 + '" width="74" height="23" rx="1.5" style="stroke-width:1.5"/>' +
+      '<rect x="' + (x0 + 2.6) + '" y="' + (y0 + 2.6) + '" width="68.8" height="17.8" rx=".8" style="stroke-width:.7"/>' +
+      '<circle cx="' + (x0 + 12) + '" cy="' + cy + '" r="4.6" style="stroke-width:1"/>' +
+      '<line x1="' + (x0 + 5.5) + '" y1="' + cy + '" x2="' + (x0 + 18.5) + '" y2="' + cy + '" style="stroke-width:.9"/>' +
+      '<line x1="' + (x0 + 12) + '" y1="' + (cy - 6.5) + '" x2="' + (x0 + 12) + '" y2="' + (cy + 6.5) + '" style="stroke-width:.9"/>' +
+      '<text x="' + (x0 + 21.5) + '" y="' + (cy + 3.7) + '" style="fill:currentColor;stroke:none;font:600 10.4px \'IBM Plex Mono\',ui-monospace,monospace;letter-spacing:.06em">APPROVED</text>';
+    g.style.opacity = "0"; g.style.transition = "opacity .07s linear";
+    fxAdd(g);
+    void g.getBoundingClientRect();
+    g.style.opacity = ".9";
+    return g;
+  }
+  function fxGlint(p){
+    if (!FX.g) return;
+    if (!FX.glint){
+      var g = document.createElementNS(NS, "g");
+      /* the mask stays put on the outer group; only the inner one slides */
+      g.setAttribute("clip-path", "url(#pbLens)");
+      g.innerHTML = '<g>' + [[-8, 0.8], [0, 1.9], [6, 0.8]].map(function(l){
+        return '<line x1="' + (l[0] + 16) + '" y1="128" x2="' + (l[0] - 16) + '" y2="232" style="stroke:' + BLU + ';stroke-width:' + l[1] + '"/>';
+      }).join("") + '</g>';
+      FX.g.appendChild(g); FX.glint = g; FX.glintIn = g.firstChild;
+    }
+    if (p == null || p <= 0 || p >= 1){ FX.glint.style.opacity = "0"; return; }
+    FX.glintIn.setAttribute("transform", "translate(" + f2(70 + 300 * p) + ",0)");
+    FX.glint.style.opacity = f2(Math.sin(Math.PI * p) * 0.95);
+  }
+  /* a new scene starts on a clean drawing: whatever the last one left fades */
+  function fxClear(){
+    if (FX.glint) FX.glint.style.opacity = "0";
+    FX.adds.forEach(function(el){
+      el.style.transition = "opacity .6s ease"; el.style.opacity = "0";
+      setTimeout(function(){ if (el.parentNode) el.parentNode.removeChild(el); }, 700);
+    });
+    FX.adds = [];
+  }
+
+  /* ---------- phases ---------- */
+  function PH(d, f, x){ var o = { d: d, f: f }; if (x) for (var k in x) o[k] = x[k]; return o; }
+  /* fly in and land. On the last stretch the landing pose eases in
+     around him, knees giving as he touches down, so the flight hands
+     over to the scene without a cut. */
+  function arrive(x, y, f){
+    return { d: 3.5,
+      until: function(B, t){ return t > 0.3 && Math.hypot(hero.ox, hero.oy) < 1.2 * SCALE; },
+      f: function(B){
+        gp(B, x, y); B.f = f;
+        var d = Math.hypot(hero.ox, hero.oy), near = 1 - Math.min(1, d / (24 * SCALE));
+        B.st = d > 2.5 * SCALE ? "fly" : "idle";
+        if (near > 0){
+          B.anchor = pt(hero.x, hero.y); B.front = 0.4 + 0.5 * near;
+          B.C = body(B.anchor, { f: f, side: 0.5 * (1 - near), crouch: 0.55 * Math.sin(Math.PI * Math.min(1, near * 1.1)) * near + 0.25 * near, T: B.now });
+        }
+      },
+      end: function(){ hero.land = 1; } };
+  }
+  /* walking, posed: legs step with the distance, arms swing against them */
+  function walkPose(B, G, f, k){
+    var s = SCALE, C = body(G, { f: f, side: 1, T: B.now }), ph = (B.wd || 0) / (38 * s);
+    walkLegs(C, G, f, ph, k);
+    var sh = shoulderOf(C), sw = Math.sin(ph * Math.PI * 2) * 7 * s * k;
+    C.hL = pt(sh.x + sw * f, sh.y + 20 * s - Math.abs(sw) * 0.2); C.hR = pt(sh.x - sw * f, sh.y + 20 * s - Math.abs(sw) * 0.2);
+    C.eL = pt(sh.x - f * 3 * s, sh.y + 10 * s); C.eR = pt(sh.x - f * 4 * s, sh.y + 10 * s);
+    return C;
+  }
+  /* walk along a ledge */
+  function walk(poly, x0, x1, speed){
+    return { d: function(B){ return Math.abs(x1 - x0) * B.k / (speed * SCALE) + 0.25; },
+      start: function(B){ B.px = x0; },
+      f: function(B, u, t, dt){
+        var e = 0.4 * u + 0.6 * sm(u), x = x0 + (x1 - x0) * e, G = gp(B, x, polyY(poly, x)), f = x1 > x0 ? 1 : -1;
+        var step = Math.abs(x - B.px) * B.k; B.wd = (B.wd || 0) + step; B.px = x;
+        var k = Math.min(1, step / Math.max(dt, 0.001) / (speed * SCALE * 0.7));
+        B.wk = (B.wk == null ? 0 : B.wk) + (k - (B.wk || 0)) * Math.min(1, dt * 10);
+        B.f = f; B.front = 0; B.C = walkPose(B, G, f, B.wk);
+      } };
+  }
+  /* an arm swung to an angle (0 is straight ahead, 90 straight down,
+     -90 straight up), so a swing travels round the shoulder in an arc
+     instead of cutting through it */
+  function armAng(C, side, f, deg, len, spread){
+    var s = SCALE, sh = shoulderOf(C), r = deg * Math.PI / 180, L = (len || 21) * s;
+    var dx = f * Math.cos(r), dy = Math.sin(r), sp = (spread || 0) * s * (side === "L" ? -1 : 1);
+    C["h" + side] = pt(sh.x + dx * L + sp, sh.y + dy * L);
+    C["e" + side] = pt(sh.x + dx * L * 0.5 - dy * f * 4 * s + sp * 0.5, sh.y + dy * L * 0.5 + Math.abs(dx) * 4 * s);
+  }
+  /* in the air: knees up, arms swung up on the way up and out on the way down */
+  function airPose(G, f, u, T){
+    var s = SCALE, C = body(G, { f: f, side: 0.6, crouch: 0.3, T: T }), tuck = Math.sin(Math.PI * Math.min(1, u * 1.2));
+    C.fL = pt(G.x + f * 3 * s, G.y - 8 * s * tuck); C.fR = pt(G.x - f * 4 * s, G.y - 3 * s * tuck);
+    C.kL = pt(G.x + f * 11 * s, G.y - 15 * s); C.kR = pt(G.x + f * 7 * s, G.y - 12 * s);
+    var up = sm(Math.min(1, u / 0.32)), down = ramp(u, 0.5, 0.95);
+    var deg = 135 - 195 * up + 45 * down;
+    armAng(C, "L", f, deg + 8, 21, 3 * down); armAng(C, "R", f, deg - 6, 21, 3 * down);
+    return C;
+  }
+  /* a jump: wind up, a real arc, and absorb the landing */
+  function hop(x0, y0, x1, y1, dur, h, f){
+    return [
+      PH(0.24, function(B, u){
+        var G = gp(B, x0, y0); B.f = f; B.front = 0.45;
+        var C = body(G, { f: f, side: 0.6, crouch: 0.9 * sm(u), T: B.now }), deg = 90 + 45 * sm(u);
+        armAng(C, "L", f, deg + 8, 21); armAng(C, "R", f, deg - 6, 21); B.C = C;
+      }),
+      { d: dur, f: function(B, u){
+        B.f = f; B.front = 0.45;
+        var G = gp(B, x0 + (x1 - x0) * u, y0 + (y1 - y0) * u - h * 4 * u * (1 - u));
+        B.C = airPose(G, f, u, B.now);
+      } },
+      PH(0.36, function(B, u){
+        var G = gp(B, x1, y1); B.f = f; B.front = 0.45 + 0.35 * sm(u);
+        var c = u < 0.18 ? 0.85 * sm(u / 0.18) : 0.85 * (1 - sm((u - 0.18) / 0.82));
+        var C = body(G, { f: f, side: 0.6 * (1 - sm(u)), crouch: c, T: B.now });
+        var deg = -15 + 105 * sm(u / 0.7);
+        if (u < 0.7){ armAng(C, "L", f, deg + 8, 21, 3 * (1 - u)); armAng(C, "R", f, deg - 6, 21, 3 * (1 - u)); }
+        B.C = C;
+      })
+    ];
+  }
+  /* climbing a steep line: hands reaching up in turn, feet stepping */
+  function climbPose(G, f, ph){
+    var s = SCALE, C = body(G, { f: f, side: 1, lean: 2 });
+    var a = Math.sin(ph * Math.PI * 2), b = -a;
+    C.fL = pt(G.x + f * 3 * s, G.y - Math.max(0, a) * 8 * s); C.fR = pt(G.x + f * 1 * s, G.y - Math.max(0, b) * 8 * s);
+    C.kL = pt(G.x + f * 10 * s, G.y - 15 * s - Math.max(0, a) * 4 * s); C.kR = pt(G.x + f * 9 * s, G.y - 15 * s - Math.max(0, b) * 4 * s);
+    var sh = shoulderOf(C);
+    C.hL = pt(sh.x + f * 6 * s, sh.y - 15 * s - Math.max(0, b) * 6 * s); C.hR = pt(sh.x + f * 5 * s, sh.y - 13 * s - Math.max(0, a) * 6 * s);
+    C.eL = pt(sh.x - f * 3 * s, sh.y - 2 * s); C.eR = pt(sh.x - f * 4 * s, sh.y - 1 * s);
+    return C;
+  }
+  function bitStep(B, dt){
+    B.t += dt;
+    var guard = 0, p = B.ph[B.i];
+    while (p && guard++ < 40){
+      if (p.D == null){ p.D = typeof p.d === "function" ? p.d(B) : (p.d || 0); if (p.start) p.start(B); }
+      var done = p.until ? (p.until(B, B.t) || B.t >= p.D) : B.t >= p.D;
+      if (!done) break;
+      if (p.end) p.end(B);
+      B.t = p.until ? 0 : Math.max(0, B.t - p.D);
+      B.i++; p = B.ph[B.i];
+    }
+    return p;
+  }
+
+  /* 1. the wink: he knocks on the lens, the eyes find him, one winks */
+  BITS.wink = function(B){
+    var X = 318, Y = polyY(TOP, X), f = -1, K = [301, 166], RAPS = [0.36, 0.52];
+    function stance(B, o){ o.f = f; o.T = B.now; return body(gp(B, X, Y), o); }
+    return [
+      arrive(X, Y, f),
+      PH(0.55, function(B, u){ B.f = f; B.front = 1 - 0.6 * sm(u); B.C = stance(B, { side: 0.7 * sm(u), look: 1.5 * f * sm(u) }); }),
+      PH(1.45, function(B, u){
+        B.f = f; B.front = 0.4;
+        var cr = bell(u, 0, 0.2, 0.84, 1), C = stance(B, { side: 0.7, crouch: 0.85 * cr, lean: 5 * cr, look: 2 * f });
+        var kp = vbAt(B, K[0], K[1]), back = 1;
+        RAPS.forEach(function(r){ back = Math.min(back, Math.abs(u - r) / 0.07); });
+        back = sm(Math.min(1, back));
+        var H = lerpP(kp, pt(kp.x - f * 2 * SCALE, kp.y - 7 * SCALE), back);
+        reachArm(C, "L", lerpP(C.hL, H, bell(u, 0.1, 0.27, 0.66, 0.84)), 8, 4);
+        B.C = C;
+        RAPS.forEach(function(r){ var age = (u - r) * 1.45; if (age >= 0 && age < 0.22) B.props.push({ kind: "tap", x: kp.x, y: kp.y, age: age }); });
+        if (u > RAPS[0] + 0.02) B.gaze = headVb(B);
+      }),
+      PH(0.8, function(B, u, t){
+        B.f = f; B.front = 0.4 + 0.6 * sm(u / 0.5);
+        var C = stance(B, { side: 0.7 * (1 - sm(u / 0.5)), look: -1.8 * f * sm(u) });
+        var hd = C.hd, sc = Math.sin(t * 26) * 1.2 * SCALE * bell(u, 0.35, 0.5, 0.85, 1);
+        reachArm(C, "R", lerpP(C.hR, pt(hd.x + 5 * SCALE + sc, hd.y - 4 * SCALE), bell(u, 0.3, 0.5, 0.85, 1)), 0, 10);
+        B.C = C; B.gaze = headVb(B);
+      }),
+      PH(0.38, function(B, u){ B.f = f; B.front = 1 - 0.62 * sm(u); B.C = stance(B, { side: 0.7 * sm(u), look: 2 * f * sm(u) }); B.gaze = headVb(B); }),
+      PH(0.66, function(B, u, t){
+        B.f = f; B.front = 0.38; B.C = stance(B, { side: 0.7, look: 2 * f });
+        B.gaze = headVb(B);
+        B.wink = { R: t < 0.08 ? sm(t / 0.08) : t < 0.26 ? 1 : 1 - sm((t - 0.26) / 0.17) };
+        B.brow = { L: 4 * bell(t, 0.02, 0.12, 0.45, 0.66) };
+      }),
+      PH(1.0, function(B, u, t){
+        B.f = f; B.gaze = headVb(B);
+        var to = sm(t / 0.13) * (1 - sm((t - 0.36) / 0.11)), jump = t > 0.48 ? Math.sin(Math.min(1, (t - 0.48) / 0.4) * Math.PI) : 0;
+        B.front = 0.38 + 0.62 * Math.max(to, jump * 0.8);
+        var C = stance(B, { side: 0.7 * (1 - Math.max(to, jump * 0.8)), look: 2 * f * (1 - to) - 2.5 * f * to, lift: 15 * jump, crouch: 0.5 * bell(t, 0.36, 0.48, 0.48, 0.56) });
+        if (jump > 0){ var sh = shoulderOf(C), k = Math.min(1, jump * 1.6);
+          C.hL = lerpP(C.hL, pt(sh.x - 17 * SCALE, sh.y - 12 * SCALE), k); C.hR = lerpP(C.hR, pt(sh.x + 17 * SCALE, sh.y - 12 * SCALE), k);
+          C.eL = lerpP(C.eL, pt(sh.x - 16 * SCALE, sh.y + 3 * SCALE), k); C.eR = lerpP(C.eR, pt(sh.x + 16 * SCALE, sh.y + 3 * SCALE), k); }
+        B.C = C;
+      }),
+      PH(1.15, function(B, u, t){
+        B.f = f; B.front = 1;
+        var bob = Math.abs(Math.sin(t * 15)) * 1.3 * (1 - sm(u));
+        var C = stance(B, { crouch: 0.3 * (1 - sm(u / 0.3)) + 0.08, nod: -1 - bob, look: 0.8 });
+        C.nk.y -= bob * SCALE * 0.6;
+        setArm(C, "R", pt(C.pel.x + 2 * SCALE, C.pel.y - 9 * SCALE), 10);
+        B.C = C; if (u < 0.3) B.gaze = headVb(B);
+      }),
+      PH(1.6, function(B, u, t){ B.f = f; B.front = 1; var C = stance(B, {}); waveArm(C, "L", t, bell(u, 0, 0.18, 0.8, 1)); B.C = C; })
+    ];
+  };
+
+  /* 2. the lounge: he sits on the bridge, legs going; a tap and he slips */
+  BITS.lounge = function(B){
+    var X0 = 184, X1 = 219, Y1 = polyY(TOP, X1);
+    B.autoSlip = Math.random() < 0.5;
+    B.tap = function(B){ if (B.inSit && !B.slip){ B.slip = true; } return true; };
+    function G1(B){ return gp(B, X1, Y1); }
+    function slipped(B){ return B.slip || B.autoSlip; }
+    return [
+      arrive(X0, polyY(TOP, X0), 1),
+      walk(TOP, X0, X1, 34),
+      PH(0.35, function(B, u){ B.f = 1; B.front = 0.3 + 0.7 * sm(u); B.C = body(G1(B), { f: 1, side: 0.6 * (1 - sm(u)), T: B.now }); }),
+      PH(0.65, function(B, u, t){
+        B.f = 1; var G = G1(B), e = sm(u);
+        var mid = body(G, { f: 1, crouch: 0.8, T: B.now });
+        B.C = u < 0.45 ? lerpC(body(G, { f: 1, T: B.now }), mid, sm(u / 0.45)) : lerpC(mid, sitPose(G, t, 0), sm((u - 0.45) / 0.55));
+        if (e > 0.6) B.gaze = headVb(B);
+      }),
+      { d: 6.2, until: function(B){ return !!B.slip; },
+        start: function(B){ B.inSit = true; }, end: function(B){ B.inSit = false; },
+        f: function(B, u, t){
+          B.f = 1; var C = sitPose(G1(B), t + 0.8, Math.min(1, t / 0.6));
+          waveArm(C, "R", t, bell(t, 1.1, 1.4, 2.7, 3.0));
+          C.hd.x += Math.sin(t * 0.7) * 1.5 * SCALE;
+          B.C = C; B.gaze = headVb(B);
+        } },
+      { d: function(B){ B.did = slipped(B); return B.did ? 0.34 : 0; },
+        f: function(B, u, t){ var G = G1(B); B.f = 1; B.C = lerpC(sitPose(G, t, 0), hangPose(G, t, false, 1), u * u); B.gaze = headVb(B); B.brow = { L: 3, R: 3 }; } },
+      { d: function(B){ return B.did ? 1.2 : 0; },
+        f: function(B, u, t){
+          var G = G1(B), both = sm((t - 0.5) / 0.18); B.f = 1;
+          var A = hangPose(G, t + 0.34, false, 1 - 0.75 * ramp(t, 0.55, 1.1)), Z = hangPose(G, t + 0.34, true, 1 - 0.75 * ramp(t, 0.55, 1.1));
+          B.C = lerpC(A, Z, both); B.gaze = headVb(B); B.brow = { L: 3, R: 3 };
+        } },
+      { d: function(B){ return B.did ? 0.85 : 0; },
+        f: function(B, u, t){
+          var G = G1(B); B.f = 1;
+          B.C = u < 0.55 ? lerpC(hangPose(G, 1.54, true, 0.25), mantlePose(G), sm(u / 0.55)) : lerpC(mantlePose(G), sitPose(G, t, 0), sm((u - 0.55) / 0.45));
+          B.gaze = headVb(B);
+        } },
+      { d: function(B){ return B.did ? 1.05 : 0; },
+        f: function(B, u, t){
+          var G = G1(B); B.f = 1; var C = sitPose(G, t, 0.25), hd = C.hd;
+          var sw = ramp(u, 0.25, 0.7), out = ramp(u, 0.7, 0.9);
+          var H = pt(hd.x + (5 - 10 * sw) * SCALE + out * 10 * SCALE, hd.y - 2 * SCALE + out * 12 * SCALE);
+          reachArm(C, "R", lerpP(C.hR, H, bell(u, 0.05, 0.25, 0.85, 1)), 0, 8);
+          B.C = C;
+        } },
+      PH(0.6, function(B, u, t){ var G = G1(B); B.f = 1; B.C = lerpC(sitPose(G, t, 0), body(G, { f: 1, T: B.now }), sm(u)); }),
+      PH(1.3, function(B, u, t){ B.f = 1; var C = body(G1(B), { f: 1, T: B.now }); waveArm(C, "R", t, bell(u, 0, 0.18, 0.8, 1)); B.C = C; })
+    ];
+  };
+
+  /* 3. the polish: breathe on the lens, cape corner, and a glint */
+  BITS.polish = function(B){
+    var X = 146, Y = polyY(LOW_L, X), f = 1, SP = [156, 179], fog = null;
+    function stance(B, o){ o.f = f; o.T = B.now; return body(gp(B, X, Y), o); }
+    return [
+      arrive(X, Y, f),
+      PH(0.9, function(B, u){ B.f = f; B.front = 1 - 0.5 * sm(u); B.C = stance(B, { side: 0.5 * sm(u), lean: 4 * sm(u), look: 1.5 * sm(u) }); B.gaze = headVb(B); }),
+      PH(0.9, function(B, u, t){
+        B.f = f; B.front = 0.5; var C = stance(B, { side: 0.5, lean: 4 + 3 * sm(u), look: 1.5 + 1.2 * sm(u) });
+        B.C = C; B.gaze = headVb(B);
+        var sp = vbAt(B, SP[0], SP[1]), mouth = pt(C.hd.x + f * 6 * SCALE, C.hd.y + 2 * SCALE);
+        [0.12, 0.28, 0.44].forEach(function(st){
+          var a = (t - st) / 0.5;
+          if (a > 0 && a < 1) B.props.push({ kind: "puff", x: mouth.x + (sp.x - mouth.x) * a, y: mouth.y + (sp.y - mouth.y) * a, r: (1.2 + a * 2.4) * SCALE, a: Math.sin(Math.PI * a) * 0.8 });
+        });
+        if (!fog && u > 0.3) fog = fxFog(SP[0], SP[1]);
+        if (fog) fog.style.opacity = f2(ramp(u, 0.3, 0.75) * 0.75);
+      }),
+      PH(0.45, function(B, u){
+        B.f = f; B.front = 0.55; var C = stance(B, { side: 0.5, lean: 2 });
+        var to = pt(C.nk.x - f * 7 * SCALE, C.nk.y + 3 * SCALE);
+        reachArm(C, "R", lerpP(C.hR, to, sm(u)), 0, 9);
+        B.C = C; B.gaze = headVb(B);
+      }),
+      PH(0.4, function(B, u){
+        B.f = f; B.front = 0.55; var C = stance(B, { side: 0.5, lean: 2 + 3 * sm(u) });
+        var from = pt(C.nk.x - f * 7 * SCALE, C.nk.y + 3 * SCALE), sp = vbAt(B, SP[0], SP[1]);
+        reachArm(C, "R", lerpP(from, sp, sm(u)), 6, 6);
+        B.C = C; B.props.push({ kind: "cloth", hand: "hR", f: f, a: 1, ang: u * 2 });
+        B.gaze = headVb(B);
+      }),
+      PH(1.9, function(B, u, t){
+        B.f = f; B.front = 0.55;
+        var a = t * Math.PI * 2 * 1.7, sway = Math.sin(a) * 1.5;
+        var C = stance(B, { side: 0.5, lean: 5 + sway, look: 1 });
+        C.pel.x -= sway * 0.6 * SCALE;
+        var sp = vbAt(B, SP[0], SP[1]);
+        reachArm(C, "R", pt(sp.x + Math.cos(a) * 6 * B.k, sp.y + Math.sin(a) * 4.5 * B.k), 6, 6);
+        B.C = C; B.props.push({ kind: "cloth", hand: "hR", f: f, a: 1, ang: a });
+        if (fog) fog.style.opacity = f2(0.75 * (1 - ramp(u, 0.1, 0.8)));
+        B.gaze = headVb(B);
+      }),
+      PH(0.45, function(B, u){
+        B.f = f; B.front = 0.55 + 0.2 * sm(u); var C = stance(B, { side: 0.5 * (1 - sm(u)), lean: 5 * (1 - sm(u)) });
+        var sp = vbAt(B, SP[0], SP[1]), to = pt(C.nk.x - f * 7 * SCALE, C.nk.y + 3 * SCALE);
+        reachArm(C, "R", lerpP(sp, to, sm(u)), 6, 9);
+        B.C = C; B.props.push({ kind: "cloth", hand: "hR", f: f, a: 1 - ramp(u, 0.55, 1), ang: 0 });
+      }, { end: function(){ if (fog){ fog.style.opacity = "0"; } } }),
+      PH(1.15, function(B, u){
+        B.f = f; B.front = 0.75 + 0.25 * sm(u);
+        var C = stance(B, { lean: -3 * bell(u, 0, 0.3, 0.7, 1), look: -1 * sm(u) });
+        hipsArms(C, sm(u / 0.4)); B.C = C;
+        fxGlint(ramp(u, 0.12, 0.85) > 0 && u < 0.95 ? ramp(u, 0.12, 0.85) : null);
+      }, { end: function(){ fxGlint(null); } }),
+      PH(0.9, function(B, u, t){
+        B.f = f; B.front = 1; var C = stance(B, { nod: Math.max(0, Math.sin(t * 10)) * 1.6 * bell(u, 0, 0.15, 0.7, 0.9) });
+        hipsArms(C, 1); B.C = C;
+      }),
+      PH(1.2, function(B, u, t){ B.f = f; B.front = 1; var C = stance(B, {}); hipsArms(C, 1 - sm(u / 0.25)); waveArm(C, "R", t, bell(u, 0.05, 0.25, 0.8, 1)); B.C = C; })
+    ];
+  };
+
+  /* 4. the head slide: up past the ear, over the crown, down the other side */
+  BITS.slide = function(B){
+    var EAR = CLIMB[0], LC = polyLen(CLIMB), LS = polyLen(SLIDE), END = SLIDE[SLIDE.length - 1];
+    var HC = [236, 150];
+    function stance(B, x, y, o){ o.f = -1; o.T = B.now; return body(gp(B, x, y), o); }
+    return [
+      arrive(EAR[0], EAR[1], -1),
+      PH(0.85, function(B, u){
+        B.f = -1; B.front = 1; var C = stance(B, EAR[0], EAR[1], { look: -1 * sm(u), nod: -1.4 * sm(u) });
+        var hd = C.hd; reachArm(C, "R", lerpP(C.hR, pt(hd.x + 1 * SCALE, hd.y - 4 * SCALE), bell(u, 0, 0.3, 0.8, 1)), 0, 12);
+        B.C = C; B.gaze = headVb(B);
+      }),
+      PH(0.45, function(B, u, t){
+        B.f = -1; B.front = 1; var C = stance(B, EAR[0], EAR[1], {}), sh = shoulderOf(C), j = Math.sin(t * 22) * 1.6 * SCALE;
+        setArm(C, "L", pt(sh.x - 2 * SCALE + j, sh.y + 10 * SCALE), 9); setArm(C, "R", pt(sh.x + 2 * SCALE - j, sh.y + 10 * SCALE), 9);
+        B.C = C; B.gaze = headVb(B);
+      }),
+      { d: 30, start: function(B){ B.dist = 0; },
+        until: function(B){ return B.dist >= LC; },
+        f: function(B, u, t, dt){
+          var tv = polyTan(CLIMB, B.dist), steep = ramp(Math.abs(tv.y), 0.62, 0.85);
+          var v = (46 + 18 * (1 - steep)) * SCALE * Math.min(1, t / 0.4);
+          B.dist += v * dt / B.k;
+          var p = polyPt(CLIMB, B.dist), dx = p[0] - HC[0], dy = p[1] - HC[1], dn = Math.hypot(dx, dy) || 1, off = 3 * steep;
+          var G = gp(B, p[0] + dx / dn * off, p[1] + dy / dn * off);
+          B.f = -1; B.front = 0;
+          B.wd = (B.wd || 0) + v * dt;
+          var Wk = walkPose(B, G, -1, Math.min(1, t / 0.4)), Ck = climbPose(G, -1, B.wd / (34 * SCALE));
+          B.C = lerpC(Wk, Ck, steep);
+          B.gaze = headVb(B);
+        } },
+      PH(0.5, function(B, u){ B.f = -1; B.front = sm(u); B.C = stance(B, CLIMB[CLIMB.length - 1][0], CLIMB[CLIMB.length - 1][1], { look: -2 * sm(u), nod: 1.2 * sm(u) }); B.gaze = headVb(B); }),
+      PH(0.5, function(B, u, t){
+        var G = gp(B, SLIDE[0][0], SLIDE[0][1]); B.f = -1; B.front = 1 - sm(u);
+        B.C = lerpC(body(G, { f: -1, T: B.now, look: -2 }), slidePose(G, polyTan(SLIDE, 0), t, 0), sm(u));
+        B.gaze = headVb(B);
+      }),
+      { d: 20, start: function(B){ B.dist = 0; B.v = 22 * SCALE; },
+        until: function(B){ return B.dist >= LS; },
+        f: function(B, u, t, dt){
+          var tv = polyTan(SLIDE, B.dist);
+          B.v = Math.min(300 * SCALE, B.v + (60 + 760 * Math.max(0, tv.y)) * SCALE * dt);
+          B.dist += B.v * dt / B.k;
+          var p = polyPt(SLIDE, B.dist), G = gp(B, p[0], p[1]);
+          B.f = -1; B.front = 0; B.C = slidePose(G, tv, t, sm(t / 0.45)); B.gaze = headVb(B);
+        } },
+      PH(0.4, function(B, u){ B.f = -1; B.front = 0.6 * sm(u); B.C = stance(B, END[0], END[1], { side: 1 - sm(u), crouch: 0.95 * (1 - sm(u)) }); hero.land = Math.max(hero.land, u < 0.1 ? 1 : 0); }),
+      PH(1.4, function(B, u, t){
+        B.f = -1; B.front = 0.6 + 0.4 * sm(u / 0.3);
+        var hopv = Math.max(0, Math.sin(t * 7.5)) * 3 * bell(u, 0.15, 0.25, 0.6, 0.75);
+        var C = stance(B, END[0], END[1], { lift: hopv }); armsUp(C, bell(u, 0.05, 0.25, 0.8, 1), t); B.C = C;
+      })
+    ];
+  };
+
+  /* 5. the press check: a loupe along the brow, one hair, and the stamp */
+  BITS.press = function(B){
+    var X0 = 140, f = 1, HAIR = [[198, 123.6], [204.4, 121.4]], MK = [62, 375], XG = 60, YG = 402, XA = 122;
+    var SEG = [[0, 140], [0.9, 158], [1.4, 158], [2.3, 175], [2.7, 175], [3.25, 186]];
+    var hair = null;
+    function scanX(t){
+      for (var i = 1; i < SEG.length; i++) if (t <= SEG[i][0]){ var a = SEG[i - 1], b = SEG[i]; return a[1] + (b[1] - a[1]) * sm((t - a[0]) / (b[0] - a[0])); }
+      return SEG[SEG.length - 1][1];
+    }
+    function stoop(B, x, o){ o.f = f; o.side = (o.side == null ? 0.75 : o.side); o.crouch = (o.crouch == null ? 0.25 : o.crouch); o.lean = (o.lean || 0) + 4; o.T = B.now; return body(gp(B, x, polyY(TOP, x)), o); }
+    function loupeAt(B, x){ return vbAt(B, x, polyY(BROW_L, x) + 1); }
+    function stampDims(B){ return { bw: 74 * B.k, bh: 11 * B.k }; }
+    function pressHands(B){ var m = vbAt(B, MK[0], MK[1]), d = stampDims(B); return pt(m.x, m.y - d.bh / 2 - 3.8 * SCALE - 4.5 * SCALE); }
+    function overhead(C){ var sh = shoulderOf(C); return pt(sh.x, sh.y - 22 * SCALE); }
+    function grip(C, H){ setArm(C, "L", pt(H.x - 2 * SCALE, H.y), 10); setArm(C, "R", pt(H.x + 2 * SCALE, H.y), 10); }
+    function stampProp(B, a){ var d = stampDims(B); B.props.push({ kind: "stamp", layer: "back", bw: d.bw, bh: d.bh, a: a }); }
+    function stand(B, x, o){ o.f = o.f || f; o.T = B.now; return body(gp(B, x, YG), o); }
+    var ph = [
+      arrive(X0, polyY(TOP, X0), f),
+      PH(0.6, function(B, u){
+        B.f = f; B.front = 1 - 0.75 * sm(u);
+        var C = stoop(B, X0, { side: 0.75 * sm(u), crouch: 0.25 * sm(u), lean: -4 + 4 * sm(u) }), L = loupeAt(B, X0 + 10);
+        reachArm(C, "R", lerpP(pt(C.pel.x + f * 6 * SCALE, C.pel.y - 2 * SCALE), L, ramp(u, 0.3, 1)), 6, 6);
+        behind(C, "L", f, sm(u));
+        B.C = C; B.props.push({ kind: "loupe", hand: "hR", f: f, a: ramp(u, 0.15, 0.55) });
+      }),
+      PH(3.25, function(B, u, t){
+        var x = scanX(t), v = Math.abs(scanX(t + 0.02) - x) / 0.02, k = Math.min(1, v * B.k / (30 * SCALE));
+        B.f = f; B.front = 0.6; B.walkPh = (B.walkPh || 0) + 0;
+        B.wd = (B.wd || 0) + Math.abs(x - (B.lx == null ? x : B.lx)) * B.k; B.lx = x;
+        var wig = (1 - k) * Math.sin(t * 9) * 1.2 * SCALE;
+        var C = stoop(B, x, { look: 1.5 });
+        walkLegs(C, vbAt(B, x, polyY(TOP, x)), f, B.wd / (38 * SCALE), k);
+        var L = loupeAt(B, x + 10); L.x += wig;
+        reachArm(C, "R", L, 6, 6); behind(C, "L", f, 1);
+        C.hd = lerpP(C.hd, pt(L.x - f * 3 * SCALE, L.y - 5 * SCALE), 0.25);
+        B.C = C; B.props.push({ kind: "loupe", hand: "hR", f: f, a: 1 }); B.gaze = headVb(B);
+      }),
+      PH(1.05, function(B, u, t){
+        B.f = f; B.front = 0.6;
+        var C = stoop(B, 186, { lean: 2 * sm(u), look: 1.5 });
+        var L = lerpP(loupeAt(B, 196), vbAt(B, 199.5, 122), sm(u / 0.35));
+        reachArm(C, "R", L, 8, 6); behind(C, "L", f, 1);
+        C.hd = lerpP(C.hd, pt(L.x - f * 3 * SCALE, L.y - 5 * SCALE), 0.3);
+        C.hd.x += Math.sin(Math.PI * ramp(u, 0.45, 0.75)) * 2 * SCALE * f;
+        C.hd.y -= Math.sin(Math.PI * ramp(u, 0.45, 0.75)) * 1 * SCALE;
+        B.C = C; B.props.push({ kind: "loupe", hand: "hR", f: f, a: 1 }); B.gaze = headVb(B);
+      }),
+      PH(0.4, function(B, u){
+        B.f = f; B.front = 0.3; var C = stoop(B, 186, { look: 1 });
+        reachArm(C, "R", lerpP(vbAt(B, 199.5, 122), pt(C.pel.x + f * 6 * SCALE, C.pel.y - 2 * SCALE), sm(u)), 8, 6);
+        behind(C, "L", f, 1 - sm(u));
+        B.C = C; B.props.push({ kind: "loupe", hand: "hR", f: f, a: 1 - ramp(u, 0.4, 0.9) });
+      }),
+      PH(0.4, function(B, u){
+        B.f = f; B.front = 0.3; var C = stoop(B, 186, { look: 1 });
+        reachArm(C, "R", lerpP(pt(C.pel.x + f * 6 * SCALE, C.pel.y - 2 * SCALE), vbAt(B, HAIR[0][0] - 1, HAIR[0][1] + 1.5), sm(u)), 8, 6);
+        B.C = C; B.props.push({ kind: "pen", hand: "hR", color: INK, down: false, a: ramp(u, 0.15, 0.5) });
+      }),
+      PH(0.6, function(B, u){
+        B.f = f; B.front = 0.3; var C = stoop(B, 186, { look: 1.2 });
+        if (!hair) hair = fxPath("M" + HAIR[0][0] + " " + HAIR[0][1] + "L" + HAIR[1][0] + " " + HAIR[1][1], INK, 1.3);
+        var fr = ramp(u, 0.2, 0.78), H;
+        if (u < 0.2) H = lerpP(vbAt(B, HAIR[0][0] - 1, HAIR[0][1] + 1.5), vbAt(B, HAIR[0][0], HAIR[0][1]), sm(u / 0.2));
+        else if (u < 0.78) H = vbAt(B, HAIR[0][0] + (HAIR[1][0] - HAIR[0][0]) * fr, HAIR[0][1] + (HAIR[1][1] - HAIR[0][1]) * fr);
+        else H = lerpP(vbAt(B, HAIR[1][0], HAIR[1][1]), vbAt(B, HAIR[1][0] + 2, HAIR[1][1] - 3), sm((u - 0.78) / 0.22));
+        fxDraw(hair, fr);
+        reachArm(C, "R", H, 8, 6); B.C = C; B.snap = ["hR"];
+        B.props.push({ kind: "pen", hand: "hR", color: INK, down: u >= 0.2 && u < 0.78, a: 1 });
+        B.gaze = headVb(B);
+      }),
+      PH(0.8, function(B, u, t){
+        B.f = f; B.front = 0.3 + 0.7 * sm(u);
+        var C = body(gp(B, 186, polyY(TOP, 186)), { f: f, side: 0.75 * (1 - sm(u)), crouch: 0.25 * (1 - sm(u)), T: B.now, nod: Math.max(0, Math.sin(t * 11)) * 1.4 * bell(u, 0.4, 0.55, 0.85, 1) });
+        reachArm(C, "R", lerpP(vbAt(B, HAIR[1][0] + 2, HAIR[1][1] - 3), pt(C.pel.x + f * 7 * SCALE, C.pel.y - 2 * SCALE), sm(u / 0.5)), 6, 8);
+        B.C = C; B.props.push({ kind: "pen", hand: "hR", color: INK, down: false, a: 1 - ramp(u, 0.35, 0.6) });
+      }),
+      walk(TOP, 186, 113, 50)
+    ];
+    ph = ph.concat(hop(113, polyY(TOP, 113), XG, YG, 0.9, 30, -1));
+    ph = ph.concat([
+      PH(0.35, function(B, u){ B.f = -1; B.front = 0.8 + 0.2 * sm(u); B.C = stand(B, XG, { f: -1, side: 0.3 * (1 - sm(u)) }); B.gaze = headVb(B); }),
+      PH(0.7, function(B, u, t){
+        B.f = -1; B.front = 1; var C = stand(B, XG, { f: -1, crouch: 0.35 * bell(u, 0.05, 0.35, 0.35, 0.6) });
+        var low = pt(C.pel.x, C.pel.y + 6 * SCALE), H = u < 0.4 ? lerpP(C.hR, low, sm(u / 0.4)) : lerpP(low, overhead(C), sm((u - 0.4) / 0.6));
+        grip(C, H); B.C = C; stampProp(B, ramp(u, 0.35, 0.65)); B.gaze = headVb(B);
+      }),
+      PH(0.45, function(B, u, t){
+        B.f = -1; B.front = 1; var lift = 6 * Math.sin(Math.PI * Math.min(1, u * 1.15));
+        var C = stand(B, XG, { f: -1, lift: lift, nod: -1.5 * sm(u) }), H = overhead(C);
+        H.x += Math.sin(t * 13) * 1 * SCALE; grip(C, H); B.C = C; stampProp(B, 1); B.gaze = headVb(B);
+      }),
+      PH(0.15, function(B, u){
+        B.f = -1; B.front = 1; var e = Math.pow(u, 2.2);
+        var C = stand(B, XG, { f: -1, crouch: 0.65 * e, lift: 2 * (1 - e) }), H = lerpP(overhead(stand(B, XG, { f: -1, lift: 2 })), pressHands(B), e);
+        grip(C, H); B.C = C; B.snap = ["hL", "hR"]; stampProp(B, 1); B.gaze = headVb(B);
+      }, { end: function(B){ fxStamp(MK[0], MK[1]); B.thunk = 0; } }),
+      PH(0.36, function(B, u, t){
+        B.f = -1; B.front = 1; var C = stand(B, XG, { f: -1, crouch: 0.65 - 0.3 * sm(u) });
+        var H = pressHands(B); H.x += Math.sin(t * 38) * 0.9 * SCALE * (1 - u);
+        grip(C, H); B.C = C; B.snap = ["hL", "hR"]; stampProp(B, 1);
+        var m = vbAt(B, MK[0], MK[1]); B.props.push({ kind: "thunk", x: m.x, y: m.y + 5.5 * B.k, w: 74 * B.k, age: t });
+        B.gaze = headVb(B);
+      }),
+      PH(0.32, function(B, u){
+        B.f = -1; B.front = 1; var C = stand(B, XG, { f: -1, crouch: 0.35 * (1 - sm(u)) });
+        grip(C, lerpP(pressHands(B), overhead(C), 1 - Math.pow(1 - u, 2.2))); B.C = C; stampProp(B, 1);
+      }),
+      PH(0.35, function(B, u){
+        B.f = -1; B.front = 1; var C = stand(B, XG, { f: -1 }), H = lerpP(overhead(C), pt(C.pel.x, C.pel.y - 4 * SCALE), sm(u));
+        if (u < 0.75) grip(C, H); B.C = C; stampProp(B, 1 - ramp(u, 0.3, 0.7));
+      }),
+      walk(FLOOR, XG, XA, 34),
+      PH(1.6, function(B, u, t){
+        B.f = 1; B.front = 0.5 + 0.5 * sm(u / 0.3);
+        var C = stand(B, XA, { f: 1, side: 0.5 * (1 - sm(u / 0.3)), look: -2 * bell(u, 0.1, 0.3, 0.55, 0.75) });
+        var sh = shoulderOf(C), k = bell(u, 0.08, 0.3, 0.75, 0.95);
+        setArm(C, "L", lerpP(C.hL, pt(sh.x - 19 * SCALE, sh.y + 4 * SCALE), k), -4);
+        B.C = C;
+      })
+    ]);
+    return ph;
+  };
+
+  /* 6. the colour pass: violet on one lens, blue on the other */
+  BITS.color = function(B){
+    var A = [131, polyY(LOW_L, 131)], Z = [303, polyY(LOW_R, 303)];
+    var SL = [[[116, 182], [127, 159]], [[123.5, 188], [136, 161]]], SR = [[[316, 191], [324, 171]], [[323, 196], [330.5, 179]]];
+    function stance(B, P0, f, o){ o.f = f; o.T = B.now; return body(gp(B, P0[0], P0[1]), o); }
+    function penOut(P0, f, side, color){
+      return [
+        PH(0.5, function(B, u){
+          B.f = f; B.front = 1 - 0.4 * sm(u); var C = stance(B, P0, f, { side: 0.4 * sm(u) });
+          behind(C, side, f, bell(u, 0, 0.4, 0.45, 0.85));
+          if (u > 0.45){ var sh = shoulderOf(C); setArm(C, side, lerpP(C["h" + side], pt(sh.x + f * 9 * SCALE, sh.y + 5 * SCALE), sm((u - 0.45) / 0.55)), side === "L" ? -6 : 6); }
+          B.C = C; B.props.push({ kind: "pen", hand: "h" + side, color: color, down: false, a: ramp(u, 0.42, 0.55) });
+        }),
+        PH(0.22, function(B, u, t){
+          B.f = f; B.front = 0.6; var C = stance(B, P0, f, { side: 0.4 }), sh = shoulderOf(C);
+          setArm(C, side, pt(sh.x + f * 9 * SCALE, sh.y + 5 * SCALE - Math.sin(Math.PI * u) * 1.5 * SCALE), side === "L" ? -6 : 6);
+          B.C = C; B.props.push({ kind: "pen", hand: "h" + side, color: color, down: false, a: 1 });
+          B.gaze = headVb(B);
+        })
+      ];
+    }
+    function strokes(P0, f, side, color, list){
+      var out = [];
+      list.forEach(function(S, i){
+        var el = null;
+        out.push(PH(i ? 0.26 : 0.3, function(B, u){
+          B.f = f; B.front = 0.45; var C = stance(B, P0, f, { side: 0.5 }), st = vbAt(B, S[0][0], S[0][1]);
+          var from = i ? vbAt(B, list[i - 1][1][0], list[i - 1][1][1]) : pt(shoulderOf(C).x + f * 9 * SCALE, shoulderOf(C).y + 5 * SCALE);
+          var H = lerpP(from, st, sm(u)); H.y -= Math.sin(Math.PI * u) * 3 * SCALE;
+          reachArm(C, side, H, 9, side === "L" ? -6 : 6); B.C = C; B.snap = ["h" + side];
+          B.props.push({ kind: "pen", hand: "h" + side, color: color, down: false, a: 1 });
+          B.gaze = toVb(B, H);
+        }));
+        out.push(PH(0.44, function(B, u){
+          B.f = f; B.front = 0.45; var C = stance(B, P0, f, { side: 0.5 });
+          if (!el) el = fxPath("M" + S[0][0] + " " + S[0][1] + "L" + S[1][0] + " " + S[1][1], color, 1.6);
+          var e = 0.25 * u + 0.75 * sm(u), x = S[0][0] + (S[1][0] - S[0][0]) * e, y = S[0][1] + (S[1][1] - S[0][1]) * e;
+          fxDraw(el, e); var H = vbAt(B, x, y);
+          reachArm(C, side, H, 9, side === "L" ? -6 : 6); B.C = C; B.snap = ["h" + side];
+          B.props.push({ kind: "pen", hand: "h" + side, color: color, down: true, a: 1 });
+          B.gaze = [x, y];
+        }, { end: function(){ fxDraw(el, 1); } }));
+      });
+      return out;
+    }
+    function penAway(P0, f, side, color, last){
+      return PH(0.45, function(B, u){
+        B.f = f; B.front = 0.45 + 0.4 * sm(u); var C = stance(B, P0, f, { side: 0.5 * (1 - sm(u)) });
+        var from = vbAt(B, last[0], last[1]);
+        if (u < 0.5) reachArm(C, side, lerpP(from, pt(C.pel.x - f * 7 * SCALE, C.pel.y - 6 * SCALE), sm(u / 0.5)), 9, side === "L" ? -6 : 6);
+        else behind(C, side, f, 1 - sm((u - 0.5) / 0.5));
+        B.C = C; B.props.push({ kind: "pen", hand: "h" + side, color: color, down: false, a: 1 - ramp(u, 0.35, 0.55) });
+      });
+    }
+    return [arrive(A[0], A[1], -1)]
+      .concat(penOut(A, -1, "L", VIO), strokes(A, -1, "L", VIO, SL), [penAway(A, -1, "L", VIO, SL[1][1])])
+      .concat(hop(A[0], A[1], Z[0], Z[1], 0.85, 34, 1))
+      .concat(penOut(Z, 1, "R", BLU), strokes(Z, 1, "R", BLU, SR), [penAway(Z, 1, "R", BLU, SR[1][1])])
+      .concat([
+        PH(1.0, function(B, u){ B.f = 1; B.front = 0.85 + 0.15 * sm(u); var C = stance(B, Z, 1, { lean: -2.5 * bell(u, 0, 0.3, 0.7, 1), look: -1.5 * sm(u) }); hipsArms(C, sm(u / 0.4)); B.C = C; }),
+        PH(1.2, function(B, u, t){ B.f = 1; B.front = 1; var C = stance(B, Z, 1, {}); hipsArms(C, 1 - sm(u / 0.25)); waveArm(C, "L", t, bell(u, 0.05, 0.25, 0.8, 1)); B.C = C; })
+      ]);
+  };
+
+  /* ---------- running a scene ---------- */
+  function shuffleDeck(){
+    bitDeck = BIT_NAMES.slice();
+    for (var i = bitDeck.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)), t = bitDeck[i]; bitDeck[i] = bitDeck[j]; bitDeck[j] = t; }
+    if (bitDeck[0] === lastBitName && bitDeck.length > 1){ var t2 = bitDeck[0]; bitDeck[0] = bitDeck[1]; bitDeck[1] = t2; }
+  }
+  function dealBit(){
+    if (!bitDeck.length) shuffleDeck();
+    for (var k = 0; k < bitDeck.length; k++) if (canBit(bitDeck[k])) return bitDeck.splice(k, 1)[0];
+    return null;
+  }
+  function startBit(name){
+    if (name ? !canBit(name) : !canBit()) return false;
+    if (!name) name = dealBit();
+    if (!name || !BITS[name]) return false;
+    var r = pSvg().getBoundingClientRect();
+    var B = { name: name, svg: pSvg(), sy: window.pageYOffset, i: 0, t: 0, now: 0, g: [0, 0], f: hero.facing,
+              k: r.width / 420, L: r.left, T: r.top, props: [] };
+    fxInit();
+    fxClear();
+    FX.blT = rr(1.4, 3);
+    B.ph = BITS[name](B);
+    bit = B; lastBitName = name; hero.act = null; BAR = null; srcKind = "";
+    /* however a scene starts, it counts as dealt */
+    if (!bitDeck.length) shuffleDeck();
+    var di = bitDeck.indexOf(name); if (di >= 0) bitDeck.splice(di, 1);
+    return true;
+  }
+  function endBit(){
+    if (!bit) return;
+    bit = null; lastBitEnd = performance.now(); FX.cmd = null; fxGlint(null);
+    if (ov) ov.props = null;
+  }
+  function runBit(dt){
+    if (!bit) return null;
+    var B = bit;
+    if (Math.abs(window.pageYOffset - B.sy) > 40 || !document.body.contains(B.svg) || !B.svg.classList.contains("on")){ endBit(); return null; }
+    var r = B.svg.getBoundingClientRect();
+    B.k = r.width / 420; B.L = r.left; B.T = r.top; B.now += dt;
+    B.C = null; B.st = "idle"; B.dph = 0; B.front = 1; B.props = []; B.snap = null; B.moving = true;
+    B.gaze = null; B.wink = null; B.brow = null; B.anchor = null;
+    var p = bitStep(B, dt);
+    if (p) p.f(B, p.D > 0 ? Math.min(1, B.t / p.D) : 1, B.t, dt);
+    else {
+      if (!B.stay){
+        B.stay = true; B.stayT = 0; B.glanceT = rr(1, 2.5); B.glanceOn = false;
+        hero.front = 1; hero.restT = 1; hero.waitT = rr(1.5, 3); lastBitEnd = performance.now();
+      }
+      B.stayT += dt; B.moving = false;
+      /* the eyes glance at him now and then while he hangs about */
+      if (B.stayT > B.glanceT){ B.glanceOn = !B.glanceOn; B.glanceT = B.stayT + (B.glanceOn ? rr(1.2, 2.4) : rr(2.5, 5)); }
+      if (B.glanceOn) B.gaze = headVb(B);
+    }
+    var G = vbAt(B, B.g[0], B.g[1]);
+    ovStep(dt, B.C, B.anchor || G, B.front, B.snap, B.props);
+    FX.cmd = { gaze: B.gaze, wink: B.wink, brow: B.brow };
+    return { x: G.x, y: G.y, state: B.st, facing: B.f, moving: B.moving, dphase: B.dph };
+  }
+  /* now and then, standing about, he goes and does another */
+  ACTS.portrait = { w: 1.6,
+    ok: function(){ return (!bit || bit.stay) && canBit() && performance.now() - lastBitEnd > 22000; },
+    dur: function(){ return 0.01; }, pose: function(){}, done: function(){ startBit(); } };
+  window.__portraitBit = function(name){ return startBit(name); };
+  window.__heroRaw = function(){ return hero; };
+  window.__bitDebug = function(){
+    return { bit: bit ? { name: bit.name, i: bit.i, n: bit.ph.length, stay: !!bit.stay, g: bit.g } : null,
+             w: ov ? +ov.w.toFixed(3) : 0, deck: bitDeck.slice(), last: lastBitName, want: wantBit, fx: FX.ok,
+             wink: [+FX.wink.L.toFixed(2), +FX.wink.R.toFixed(2)], off: [+FX.off.L.x.toFixed(2), +FX.off.R.x.toFixed(2)],
+             adds: FX.adds.length, can: BIT_NAMES.filter(function(n){ return canBit(n); }), state: { play: !!play, job: !!job, swing: !!swing } };
+  };
+
+  /* =================== nominations: the power blast ===================
+     The nomination plates are not drawn with the pen. He flies up beside
+     a plate, hovers, cups his hands at his hip and charges a ball of
+     energy in the three pen colours, then drives both hands forward and
+     fires a beam into the plate. The drawing bursts out from where the
+     beam hits, each stroke starting in turn by its distance from the
+     impact. The first plate of a visit gets the full charge; the rest
+     get a quick one, so twelve plates never drag.
+
+     His body is posed through the same spring overlay as the portrait
+     scenes, so the wind-up, the thrust and the recoil all ease in and
+     out instead of snapping. */
+  var blastBigDone = false;
+  function isPlate(svg){ return !!(svg && svg.closest && svg.closest("#awardWall")); }
+
+  function blastSetup(j){
+    var big = !blastBigDone; blastBigDone = true;
+    /* each stroke's distance from the centre of the plate, in its own units */
+    var dist = j.paths.map(function(p){
+      var a, b, c;
+      try { a = p.el.getPointAtLength(0); b = p.el.getPointAtLength(p.L * 0.5); c = p.el.getPointAtLength(p.L); }
+      catch (e){ return 50; }
+      return Math.min(Math.hypot(a.x - 100, a.y - 100), Math.hypot(b.x - 100, b.y - 100), Math.hypot(c.x - 100, c.y - 100));
+    });
+    var maxD = Math.max.apply(null, dist.concat([1]));
+    var T = big ? { go: 2.6, charge: 1.75, fire: 0.1, spread: 0.6, dur: 0.45, fade: 0.26, after: 1.05 }
+                : { go: 2.6, charge: 0.52, fire: 0.07, spread: 0.32, dur: 0.3, fade: 0.18, after: 0.32 };
+    T.reveal = T.spread + T.dur + 0.06;
+    j.blast = { big: big, T: T, t: 0, ph: "go", arrived: false, f: 1, side: null, dist: dist, maxD: maxD,
+                aim: pt(1, 0), stand: null, impact: null, pose: null, props: [], wind: 0 };
+  }
+
+  /* where he hovers: beside the plate if there is room, else on its top edge */
+  function blastPlace(B, r){
+    var s = SCALE, room = 48 * s;
+    if (B.side === null){
+      var L = r.left > room + 8, R = vw - r.right > room + 8;
+      if (L && R) B.side = hero.x < r.left + r.width / 2 ? -1 : 1;
+      else B.side = L ? -1 : R ? 1 : 0;
+    }
+    var c = pt(r.left + r.width / 2, r.top + r.height / 2), st;
+    if (B.side !== 0){ st = pt(B.side < 0 ? r.left - 25 * s : r.right + 25 * s, c.y + 24 * s); B.f = -B.side; }
+    else { st = pt(r.left + Math.min(r.width * 0.2, 34 * s), r.top - 4 * s); B.f = 1; }
+    B.impact = c; B.stand = st;
+  }
+
+  function runBlast(dt, r){
+    var B = job.blast, T = B.T, s = SCALE;
+    B.t += dt;
+    blastPlace(B, r);
+    var x = B.stand.x, y = B.stand.y, k, u;
+    B.props = []; B.wind = 0;
+
+    if (B.ph === "go"){
+      if ((B.t > 0.25 && Math.hypot(hero.ox, hero.oy) < 4 * s) || B.t > T.go){ B.ph = "charge"; B.t = 0; B.arrived = true; }
+    }
+    if (B.ph === "charge" && B.t >= T.charge){ B.ph = "fire"; B.t -= T.charge; }
+    if (B.ph === "fire" && B.t >= T.fire){ B.ph = "reveal"; B.t -= T.fire; }
+    if (B.ph === "reveal" && B.t >= T.reveal){ B.ph = "fade"; B.t -= T.reveal; }
+    if (B.ph === "fade" && B.t >= T.fade){ B.ph = "after"; B.t -= T.fade; }
+    if (B.ph === "after" && B.t >= T.after){
+      job.t = job.T; endJob(); return null;
+    }
+
+    /* the drawing bursts out from the impact */
+    var rt = B.ph === "reveal" ? B.t : (B.ph === "fade" || B.ph === "after") ? 99 : -1;
+    job.paths.forEach(function(p, i){
+      var f = rt < 0 ? 0 : (rt - B.dist[i] / B.maxD * T.spread) / T.dur;
+      f = f <= 0 ? 0 : f >= 1 ? 1 : 1 - (1 - f) * (1 - f);
+      showInk(p, p.L * f);
+    });
+
+    /* hovering: a slow bob, and a tremor that builds with the charge */
+    var tw = performance.now() / 1000, shake = 0;
+    if (B.arrived){
+      y += Math.sin(tw * 2.3) * 1.3 * s;
+      if (B.ph === "charge") shake = sm(B.t / T.charge);
+      else if (B.ph === "fire" || B.ph === "reveal") shake = 0.6 * (1 - ramp(B.ph === "reveal" ? B.t : 0, 0, T.reveal * 0.8));
+      x += (Math.sin(tw * 57) + Math.sin(tw * 83) * 0.6) * 0.45 * s * shake;
+      y += (Math.sin(tw * 61 + 1) + Math.sin(tw * 97) * 0.5) * 0.35 * s * shake;
+      /* recoil: the beam pushes him back, then he settles */
+      if (B.ph === "fire") x -= B.f * 4 * s * sm(B.t / T.fire);
+      else if (B.ph === "reveal") x -= B.f * 4 * s * (1 - sm(B.t / (T.reveal * 0.9)));
+    }
+    var aim = pt(B.impact.x - (x + B.f * 20 * s), B.impact.y - (y - 37 * s)), an = Math.hypot(aim.x, aim.y) || 1;
+    B.aim = pt(aim.x / an, aim.y / an);
+    return { x: x, y: y, blast: true, down: false, color: PEN1 };
+  }
+
+  /* the poses, in screen space around his feet G */
+  function blastPose(B, G){
+    var s = SCALE, f = B.f, T = B.T, t = B.t, tw = performance.now() / 1000;
+    function stance(c, lean){
+      var C = body(G, { f: f, side: 0.85, crouch: c, lean: lean, look: 1.2 * f, T: tw });
+      /* wide power stance in the air: back leg out, front knee up */
+      C.fL = pt(G.x - f * (6 + 5 * c) * s, G.y + 1 * s); C.fR = pt(G.x + f * (5 + 5 * c) * s, G.y - 3 * c * s);
+      C.kL = pt(G.x - f * (11 + 4 * c) * s, G.y - 12 * s); C.kR = pt(G.x + f * (13 + 3 * c) * s, G.y - 14 * s);
+      return C;
+    }
+    function cupped(C, k){
+      /* both hands cupped together at the back hip, elbows out */
+      var H = pt(C.pel.x - f * 10 * s, C.pel.y - 5 * s);
+      setArm(C, "L", lerpP(C.hL, pt(H.x, H.y - 1.8 * s), k), 9);
+      setArm(C, "R", lerpP(C.hR, pt(H.x + f * 1 * s, H.y + 1.8 * s), k), 9);
+      return H;
+    }
+    function thrust(C){
+      var sh = shoulderOf(C), A = B.aim, P = pt(-A.y, A.x), H = pt(sh.x + A.x * 21 * s, sh.y + A.y * 21 * s);
+      C.hL = pt(H.x + P.x * 1.7 * s, H.y + P.y * 1.7 * s); C.hR = pt(H.x - P.x * 1.7 * s, H.y - P.y * 1.7 * s);
+      C.eL = pt(sh.x + A.x * 10 * s - P.x * 3 * s, sh.y + A.y * 10 * s + 4 * s); C.eR = pt(sh.x + A.x * 10 * s + P.x * 3 * s, sh.y + A.y * 10 * s + 5 * s);
+      return H;
+    }
+    var C, orbAt = null, orbK = 0, beam = 0, front = 0.32;
+    if (B.ph === "go"){ return null; }
+    if (B.ph === "charge"){
+      var kc = sm(t / T.charge), kh = sm(t / (B.big ? 0.4 : 0.2));
+      C = stance(0.25 + 0.35 * kc, -2.5 * kh);
+      orbAt = cupped(C, kh); orbK = ramp(t, T.charge * 0.12, T.charge);
+    } else if (B.ph === "fire"){
+      var e = sm(t / T.fire);
+      var A = stance(0.6, -2.5); cupped(A, 1);
+      var Z = stance(0.45, 4.5); thrust(Z);
+      Z.fL = pt(G.x - f * 15 * s, G.y + 2 * s);
+      C = lerpC(A, Z, e); orbK = 1; beam = e;
+    } else if (B.ph === "reveal" || B.ph === "fade"){
+      C = stance(0.45, 4.5); thrust(C); C.fL = pt(G.x - f * 15 * s, G.y + 2 * s);
+      beam = B.ph === "reveal" ? 1 : 1 - sm(t / T.fade);
+      orbK = beam;
+    } else {
+      /* after: arms come down; on the big one, a fist pump */
+      var ka = sm(t / 0.35);
+      var A2 = stance(0.45, 4.5); thrust(A2); A2.fL = pt(G.x - f * 15 * s, G.y + 2 * s);
+      var Z2 = body(G, { f: f, side: 0.6, T: tw, look: 0.6 * f });
+      if (B.big){
+        var pump = bell(t, 0.22, 0.4, 0.82, 1.0), sh = shoulderOf(Z2), bob = Math.sin(Math.max(0, t - 0.4) * 15) * 1.2 * s * bell(t, 0.4, 0.5, 0.75, 0.9);
+        /* a fist punched up and out, elbow bent, with a little bounce */
+        var up = pt(sh.x + f * 13 * s, sh.y - 18 * s + bob);
+        Z2.hR = lerpP(Z2.hR, up, pump);
+        Z2.eR = lerpP(Z2.eR, pt(sh.x + f * 13 * s, sh.y - 4 * s), pump);
+        setArm(Z2, "L", lerpP(Z2.hL, pt(Z2.pel.x - f * 6 * s, Z2.pel.y - 4 * s), pump), 9);
+        Z2.hd = lerpP(Z2.hd, pt(Z2.hd.x - f * 1.5 * s, Z2.hd.y - 1.5 * s), pump);
+        var hopUp = Math.max(0, Math.sin(Math.max(0, t - 0.4) * 15)) * 2.2 * s * bell(t, 0.4, 0.5, 0.75, 0.9);
+        ["pel", "nk", "hd", "hL", "hR", "eL", "eR", "fL", "fR", "kL", "kR"].forEach(function(k){ Z2[k] = pt(Z2[k].x, Z2[k].y - hopUp); });
+      }
+      C = lerpC(A2, Z2, ka);
+      front = 0.32 + 0.5 * sm(t / B.T.after);
+    }
+
+    /* the energy: a ball between his hands, sparks pulled in, the beam */
+    if (orbK > 0) B.props.push({ kind: "orb", k: orbK, big: B.big, t: tw, a: 1 });
+    if (beam > 0) B.props.push({ kind: "beam", k: beam, big: B.big, t: tw, to: B.impact, age: B.ph === "fire" ? t : T.fire + (B.ph === "reveal" ? t : T.reveal + t), a: 1 });
+    B.wind = B.ph === "charge" ? 900 + 1500 * sm(t / T.charge) : (B.ph === "fire" || B.ph === "reveal") ? 2600 : B.ph === "fade" ? 1400 * (1 - t / T.fade) : 0;
+    return { C: C, front: front };
+  }
+
+  function blastPoseStep(dt){
+    var B = job && job.blast;
+    if (!B){ ovStep(dt, null, pt(hero.x, hero.y)); return; }
+    var G = pt(hero.x, hero.y), P = blastPose(B, G);
+    hero.power = B.wind || 0;
+    if (!P || !P.C){ ovStep(dt, null, G); return; }
+    ovStep(dt, P.C, G, P.front, null, B.props);
+  }
+
+  /* Drawn on his canvas, in front of him, in the site's own hand: thin
+     plotted lines in the three pens, the same weight as the drawings, no
+     glows or fills. The charge is three pen rings being plotted round and
+     round, the beam is three parallel pen lines with travelling hatch
+     ticks like a dimension line, and the hit is a registration mark. */
+  function drawEnergy(p, J){
+    var s = SCALE, m = lerpP(J.hL, J.hR, 0.5), tw = p.t, LW = 1.4 * s, PENS = [PEN1, VIO, BLU];
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    if (p.kind === "orb"){
+      var R = (p.big ? 2.5 + 6.5 * p.k : 2.2 + 4.2 * p.k) * s;
+      /* short strokes drawn in toward his hands from all round */
+      var N = p.big ? 12 : 7, i;
+      for (i = 0; i < N; i++){
+        var rate = p.big ? 1.3 : 2.1, q = tw * rate + i / N, ph = q % 1, ang = i * 2.39996 + Math.floor(q) * 1.7;
+        var r0 = R + 2 * s + (1 - ph) * (p.big ? 26 : 16) * s, len = (3 + 3 * (1 - ph)) * s;
+        ctx.globalAlpha = Math.min(1, p.k * 1.6) * Math.sin(Math.PI * ph);
+        ctx.strokeStyle = PENS[i % 3]; ctx.lineWidth = LW * 0.85;
+        ctx.beginPath(); ctx.moveTo(m.x + Math.cos(ang) * r0, m.y + Math.sin(ang) * r0);
+        ctx.lineTo(m.x + Math.cos(ang) * (r0 + len), m.y + Math.sin(ang) * (r0 + len)); ctx.stroke();
+      }
+      /* three rings, each a pen going round and lifting, at its own speed */
+      ctx.globalAlpha = Math.min(1, p.k * 2);
+      [[PEN1, 3.4, 0, 1.0], [VIO, -2.6, 2.1, 0.74], [BLU, 4.3, 4.2, 0.5]].forEach(function(c){
+        var a0 = tw * c[1] + c[2], sweep = Math.PI * (1.2 + 0.6 * p.k);
+        ctx.strokeStyle = c[0]; ctx.lineWidth = LW;
+        ctx.beginPath(); ctx.arc(m.x, m.y, R * c[3], a0, a0 + sweep); ctx.stroke();
+      });
+      ctx.fillStyle = PEN1; ctx.beginPath(); ctx.arc(m.x, m.y, 1.3 * s, 0, Math.PI * 2); ctx.fill();
+    } else if (p.kind === "beam"){
+      var to = p.to, dx = to.x - m.x, dy = to.y - m.y, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, nx = -uy, ny = ux;
+      /* the lines are drawn out from his hands, like a pen pulled across */
+      var reach = sm(Math.min(1, p.age / 0.11)), D = L * reach;
+      var gap = (p.big ? 3.2 : 2.4) * s * (0.4 + 0.6 * p.k);
+      ctx.globalAlpha = p.k;
+      [[BLU, -1], [PEN1, 0], [VIO, 1]].forEach(function(l){
+        var o = l[1] * gap;
+        ctx.strokeStyle = l[0]; ctx.lineWidth = LW;
+        ctx.beginPath(); ctx.moveTo(m.x + nx * o, m.y + ny * o); ctx.lineTo(m.x + ux * D + nx * o, m.y + uy * D + ny * o); ctx.stroke();
+      });
+      /* hatch ticks riding the beam toward the plate */
+      var step = 9 * s, off = (tw * (p.big ? 260 : 220) * s) % step;
+      ctx.strokeStyle = INK; ctx.lineWidth = LW * 0.7; ctx.globalAlpha = p.k * 0.55;
+      ctx.beginPath();
+      for (var d = off + 4 * s; d < D - 3 * s; d += step){
+        var cx = m.x + ux * d, cy = m.y + uy * d, h = gap + 1.6 * s;
+        ctx.moveTo(cx - nx * h - ux * 1.2 * s, cy - ny * h - uy * 1.2 * s); ctx.lineTo(cx + nx * h + ux * 1.2 * s, cy + ny * h + uy * 1.2 * s);
+      }
+      ctx.stroke();
+      /* the muzzle: a small ring at his hands */
+      ctx.globalAlpha = p.k; ctx.strokeStyle = PEN1; ctx.lineWidth = LW;
+      ctx.beginPath(); ctx.arc(m.x, m.y, gap + 2 * s, 0, Math.PI * 2); ctx.stroke();
+      /* the hit: a registration mark, and a ring drawn outward once */
+      if (reach >= 1){
+        var age = p.age - 0.11, rg = (p.big ? 7 : 5.5) * s;
+        ctx.strokeStyle = PEN1; ctx.lineWidth = LW; ctx.globalAlpha = p.k;
+        ctx.beginPath(); ctx.arc(to.x, to.y, rg, 0, Math.PI * 2);
+        ctx.moveTo(to.x - rg * 1.7, to.y); ctx.lineTo(to.x + rg * 1.7, to.y);
+        ctx.moveTo(to.x, to.y - rg * 1.7); ctx.lineTo(to.x, to.y + rg * 1.7); ctx.stroke();
+        var ring = age / 0.5;
+        if (ring > 0 && ring < 1){
+          ctx.globalAlpha = (1 - ring) * p.k; ctx.strokeStyle = VIO; ctx.lineWidth = LW * 0.9;
+          ctx.beginPath(); ctx.arc(to.x, to.y, rg + sm(ring) * (p.big ? 40 : 26) * s, 0, Math.PI * 2); ctx.stroke();
+        }
+      }
+    }
+  }
+  window.__blastDebug = function(){
+    var B = job && job.blast;
+    return B ? { ph: B.ph, t: +B.t.toFixed(2), big: B.big, side: B.side, f: B.f, w: ov ? +ov.w.toFixed(2) : 0 } : null;
+  };
+  window.__blastReset = function(){ blastBigDone = false; };
 
   /* front view: he is facing the reader */
   function frontPose(gx, gy, T){
@@ -4704,6 +6138,12 @@ window.Motifs = (function(){
       J = {};
       for (var key in sp) J[key] = lerpP(sp[key], fj[key], e);
     }
+    /* a portrait scene poses him; the blend eases in and out of it */
+    if (ov && ov.J && ov.w > 0.001){
+      var Jo = {};
+      for (var kj in J) Jo[kj] = ov.J[kj] ? lerpP(J[kj], ov.J[kj], ov.w) : J[kj];
+      J = Jo; e = e + (ease(ov.front) - e) * ov.w;
+    }
 
     if (st === "chute"){ J = chuteJoints(S, T); e = 0; }
     if (swing && swing.seat && hero.src === "swing") drawSwingGear(swing, S);
@@ -4726,6 +6166,8 @@ window.Motifs = (function(){
       ctx.beginPath(); ctx.moveTo(hero.x - 22 * S, BAR + 0.5); ctx.lineTo(hero.x + 22 * S, BAR + 0.5); ctx.stroke();
       ctx.globalAlpha = 1;
     }
+
+    drawProps("back", J);
 
     /* ---- side cape, behind him ---- */
     var anchor = { x: J.neck.x - 11 * S * hero.facing * (1 - e), y: J.neck.y + 2 * S };
@@ -4857,6 +6299,7 @@ window.Motifs = (function(){
       else { ctx.strokeStyle = col; ctx.lineWidth = 1.2 * S; ctx.stroke(); }
     }
 
+    drawProps("front", J);
     ctx.restore();
   }
 
@@ -5230,12 +6673,19 @@ window.Motifs = (function(){
     hero.pen = pen;
     if (wantPlay && !job && !FL){ wantPlay = false; startPlay(); }
     var pl = (pen || FL) ? null : runPlay(dt);
+    /* the portrait scenes: one once he has drawn it, the rest on request */
+    if ((pen || FL) && bit) endBit();
+    if (!pl && !pen && !FL){
+      if (wantBit && !bit && Math.abs(target - shown) < 0.001 && startBit()) wantBit = false;
+      pl = runBit(dt);
+    }
     hero.hs += (hero.facing - hero.hs) * Math.min(dt * 6, 1);
     /* signed and free: off to the swing */
     var pv = (!FL && !job && !pl && !pen) ? sigInfo() : null;
     if (!pv){ if (swing && swing.phase !== "pause" && swing.phase !== "walk") swungBefore = true; swing = null; }
     var tx = rx, ty = ry, src = "route";
-    if (pen){ tx = pen.x - hero.hs * 17 * SCALE; ty = pen.y + 27 * SCALE; src = "pen"; }
+    if (pen && pen.blast){ tx = pen.x; ty = pen.y; src = "pen"; }
+    else if (pen){ tx = pen.x - hero.hs * 17 * SCALE; ty = pen.y + 27 * SCALE; src = "pen"; }
     else if (FL){ tx = FL.x; ty = FL.y; src = "seam:" + FL.seam; }
     else if (pl){ tx = pl.x; ty = pl.y; src = "play"; }
     else if (pv){ var seat = stepSwing(dt, pv); tx = seat.x; ty = seat.y; src = "swing"; }
@@ -5248,8 +6698,11 @@ window.Motifs = (function(){
     hero.ox *= k; hero.oy *= k;
     hero.x = tx + hero.ox;
     hero.y = ty + hero.oy;
+    if (job && job.blast) blastPoseStep(dt);
+    else { hero.power = (hero.power || 0) * Math.exp(-dt * 6); if (!bit) ovStep(dt, null, pt(hero.x, hero.y)); }
     /* a drawing waiting out a flight does not count: he is busy crossing */
-    var flying = (!FL && (!!pen || !!job)) || Math.hypot(hero.ox, hero.oy) > 14 * SCALE;
+    var blastHere = !!(job && job.blast && job.blast.arrived && ov && ov.w > 0.9);
+    var flying = (!FL && (!!pen || !!job) && !blastHere) || Math.hypot(hero.ox, hero.oy) > 14 * SCALE;
 
     var vx = (hero.x - hero.px) / Math.max(dt, 0.001);
     var vy = (hero.y - hero.py) / Math.max(dt, 0.001);
@@ -5264,7 +6717,8 @@ window.Motifs = (function(){
       }
       hero.facing = nf;
     }
-    if (FL && FL.facing && !flying) turnTo(FL.facing);
+    if (blastHere) turnTo(job.blast.f);
+    else if (FL && FL.facing && !flying) turnTo(FL.facing);
     else if (pl && !flying) turnTo(pl.facing);
     else if (swing && src === "swing" && !flying && swing.fr < 0.5) turnTo(swing.f);
     else if (Math.abs(hero.vx) > (flying ? 90 : 12)) turnTo(hero.vx > 0 ? 1 : -1);
@@ -5299,7 +6753,7 @@ window.Motifs = (function(){
     if (hero.land > 0) hero.land = Math.max(0, hero.land - dt * 4.5);
     /* off the ledge, flying the line hand first, or on the way to it */
     if (flying) hero.state = "fly";
-    if (!play && !FL && !swing) drawWhatHeReaches(dt);
+    if (!play && !FL && !swing && (!bit || bit.stay)) drawWhatHeReaches(dt);
 
     /* one stride per fixed distance, so his feet never skate */
     if (pl && pl.dphase) hero.phase += pl.dphase;
@@ -5317,6 +6771,7 @@ window.Motifs = (function(){
     /* standing still, with nothing to do: he comes alive */
     var still = pl ? !pl.moving : Math.abs(target - shown) < 0.0004;
     lifeStep(dt, !FL && !swing && !flying && !job && hero.state === "idle" && still);
+    fxStep(dt);
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, vw, vh);
@@ -5326,8 +6781,9 @@ window.Motifs = (function(){
          gravity drops it straight down his front, which reads as a bib.
          The bias keeps it on his back. Facing the reader it just hangs. */
       /* on the swing the cloth goes with the swing, not straight out behind */
-      var bias = hero.facing * BACK * (1 - ease(hero.front)) * (hero.state === "swing" && swing && swing.seated ? 0.2 : 1);
-      stepCape(dt, -hero.vx * 1.1 - bias, -hero.vy * 0.55);
+      var bias = hero.facing * BACK * (1 - ease(ov ? hero.front + (ov.front - hero.front) * ov.w : hero.front)) * (hero.state === "swing" && swing && swing.seated ? 0.2 : 1);
+      var wind = hero.power || 0, gust = wind ? Math.sin(now / 1000 * 13) * 0.25 + Math.sin(now / 1000 * 29) * 0.12 : 0;
+      stepCape(dt, -hero.vx * 1.1 - bias * (1 - Math.min(0.7, wind / 3000)), -hero.vy * 0.55 - wind * (1 + gust));
       draw(now / 1000);
     } else {
       capeSeeded = false;
@@ -5672,13 +7128,17 @@ window.Motifs = (function(){
   /* Calm on purpose: short trips, gentle angles, so the sections stay big
      and readable while he crosses. */
   var SCENES = {
-    zip:    { B: { tx: 1.05, ty: 1.40,  tz: -0.18, ry: -7, wide: true },           D: 0.50, air: [[0.18, 0.27], [0.84, 0.94]] },
-    fly:    { B: { tx: 0.18, ty: -1.08, tz: -0.40, rx: -4, ry: 4 },    D: 0.45, air: [[0.14, 0.22]] },
-    rappel: { B: { tx: 0.08, ty: 1.35,  tz: -0.18, ry: 5 },            D: 0.50, air: [[0.15, 0.23], [0.90, 0.97]] },
-    jump:   { B: { tx: 1.05, ty: 0.80,  tz: -0.25, ry: 8 },            D: 0.45, air: [[0.30, 0.76]] },
-    slide:  { B: { tx: 0.90, ty: 1.45,  tz: -0.12, ry: -6, wide: true },           D: 0.48, air: [[0.86, 0.93]] },
+    zip:    { B: { tx: 1.05, ty: 1.40,  tz: -0.18, ry: -7, wide: true },           D: 0.50, chase: 0.6, depth: 0.8, air: [[0.18, 0.27], [0.84, 0.94]] },
+    fly:    { B: { tx: 0.18, ty: -1.08, tz: -0.40, rx: -4, ry: 4 },    D: 0.45, chase: 0.5, depth: 0.8, air: [[0.14, 0.22]] },
+    rappel: { B: { tx: 0.08, ty: 1.35,  tz: -0.18, ry: 5 },            D: 0.50, chase: 0.5, depth: 0.8, air: [[0.15, 0.23], [0.90, 0.97]] },
+    jump:   { B: { tx: 1.05, ty: 0.80,  tz: -0.25, ry: 8 },            D: 0.45, chase: 0.6, depth: 0.8, air: [[0.30, 0.76]] },
+    slide:  { B: { tx: 0.90, ty: 1.45,  tz: -0.12, ry: -6, wide: true },           D: 0.48, chase: 0.6, depth: 0.8, air: [[0.86, 0.93]] },
     bounce: { B: { tx: 0.30, ty: -1.05, tz: -0.25, rz: 2 },            D: 0.50, air: [[0.15, 0.48]] },
-    cube:   { cube: true,                                               air: [[0.32, 0.72]] }
+    cube:   { cube: true,                                               air: [[0.32, 0.72]] },
+    /* the everyday crossing: the next section waits straight below, the
+       camera glides down with the scroll, a light pull-back so both pages
+       show, and he lowers himself down a rope between them */
+    drop:   { B: { tx: 0, ty: 1.12, tz: 0 },                             D: 0.2, chase: 0.25, depth: 0.5, air: [[0.15, 0.23], [0.90, 0.97]] }
   };
   /* the scenes that read best; the busier two stay available by name */
   var POOL = ["zip", "fly", "rappel", "jump", "slide"];
@@ -5833,7 +7293,7 @@ window.Motifs = (function(){
     var PL = placeOf(T, 1);
     var cam = placeOf(T, e).inverse();
     var base = viewM().translate(0, 0, -SCENES[T.kind].D * vh * b).multiply(cam);
-    return { A: base, B: base.multiply(PL), PL: PL, world: base.translate(0, 0, -1.4 * vh * b), b: b, th: -1 };
+    return { A: base, B: base.multiply(PL), PL: PL, world: base.translate(0, 0, -(SCENES[T.kind].depth || 1.4) * vh * b), b: b, th: -1 };
   }
   function cubeAt(T, p){
     var th = 90 * smooth(p), b = Math.sin(Math.PI * p);
@@ -5863,6 +7323,19 @@ window.Motifs = (function(){
       t.p = Math.max(0, Math.min(1, (sy - t.start) / (t.end - t.start)));
       if (t.p > 0.004 && t.p < 0.996) T = t;
     }
+    /* The camera trails the scroll a little, which is what makes it glide.
+       If a quick scroll leaves the crossing before the camera has caught
+       up, the crossing keeps playing until it has, carried along by the
+       extra scroll, so it never snaps the last stretch. */
+    var over = 0;
+    if (!T && active){
+      for (var j = 0; j < turns.length; j++){
+        var q = turns[j], ref = q.p >= 1 ? q.end : q.start;
+        if (q.k === cur && Math.abs(q.uF - q.p) > 0.0015 && Math.abs(sy - ref) < vh){ T = q; over = sy - ref; }
+      }
+    }
+    /* a crossing not playing rests at whichever end the page is on */
+    turns.forEach(function(q){ if (q !== T){ q.uF = q.p; q.prevS = q.p; q.uV = 0; } });
 
     if (!T){
       if (active){
@@ -5881,12 +7354,13 @@ window.Motifs = (function(){
 
     /* a new crossing: who belongs to which screen, each clipped once to
        what it was showing, so nothing beyond it comes along */
-    if (cur !== T.k){
-      cur = T.k;
+    var overKey = Math.round(over);
+    if (cur !== T.k || T.overKey !== overKey){
+      cur = T.k; T.overKey = overKey;
       secs.forEach(function(s, i){
         var out = i <= T.k;
-        var wTop = (out ? T.start : T.end) - s.docTop;
-        var wBot = wTop + vh;
+        var wTop = (out ? T.start : T.end) - s.docTop + Math.min(0, over);
+        var wBot = wTop + vh + Math.abs(over);
         s.group = out ? "A" : "B";
         s.el.style.transform = ""; s.el.style.clipPath = "";
         if (wBot <= 0 || wTop >= s.h){ s.el.style.visibility = "hidden"; s.vis = false; return; }
@@ -5931,7 +7405,7 @@ window.Motifs = (function(){
       fig.speed = T.spd;
       T.uFprev = T.uF;
       /* a crouch before every take-off */
-      var TO = { zip: 0.18, fly: 0.14, rappel: 0.15, jump: 0.30, slide: 0.86, bounce: 0.15 }[T.kind];
+      var TO = { zip: 0.18, fly: 0.14, rappel: 0.15, drop: 0.15, jump: 0.30, slide: 0.86, bounce: 0.15 }[T.kind];
       if (TO != null && T.uF < TO) fig.crouch = Math.max(0, 1 - (TO - T.uF) / 0.035);
       /* hanging, his body swings under his hands: legs trail on the zip
          line, and he never hangs dead still */
@@ -5945,13 +7419,14 @@ window.Motifs = (function(){
     }
     var fx = 0, fy = 0;
     if (fig){
-      var w = Math.pow(C.b, 0.7);
+      var w = Math.pow(C.b, 0.7) * (SCENES[T.kind].chase == null ? 1 : SCENES[T.kind].chase);
       fx = Math.max(-0.3 * vw, Math.min(0.3 * vw, (vw * 0.5 - fig.x) * 0.55)) * w;
       fy = Math.max(-0.42 * vh, Math.min(0.42 * vh, (vh * 0.56 - fig.y))) * w;
       fig.x += fx; fig.y += fy;
       if (fig.prop){ fig.prop.x += fx; fig.prop.y += fy; }
     }
-    var F = new DOMMatrix().translate(fx, fy, 0);
+    if (fig){ fig.y -= over; if (fig.prop) fig.prop.y -= over; }
+    var F = new DOMMatrix().translate(fx, fy - over, 0);
 
     secs.forEach(function(s){
       if (!s.vis) return;
@@ -6028,12 +7503,21 @@ window.Motifs = (function(){
     SCENES[T.kind].air.forEach(function(r){
       if (s > r[0] && s < r[1]) goal = T.last < 0 ? r[0] : r[1];
     });
-    T.uF += (goal - T.uF) * Math.min(dt * 7, 1);
-    if (Math.abs(goal - T.uF) < 0.0008) T.uF = goal;
-    /* near either end the scroll has the last word, so the crossing
-       always starts and finishes exactly where the page is */
-    var edge = Math.min(s, 1 - s);
-    if (edge < 0.08) T.uF = lerp(s, T.uF, edge / 0.08);
+    /* The camera rides a critically damped spring toward the goal: it
+       picks up speed and settles like something with weight, never
+       starting or stopping dead, and never overshoots. Faster once the
+       scroll has left the crossing, so it arrives promptly. */
+    var edge = Math.min(s, 1 - s), w = edge <= 0 ? 14 : 9.5;
+    if (T.uV == null) T.uV = 0;
+    var n = Math.max(1, Math.ceil(dt / 0.004)), h = dt / n;
+    for (var i = 0; i < n; i++){
+      T.uV += (w * w * (goal - T.uF) - 2 * w * T.uV) * h;
+      T.uF += T.uV * h;
+    }
+    if (Math.abs(goal - T.uF) < 0.0012 && Math.abs(T.uV) < 0.02){ T.uF = goal; T.uV = 0; }
+    /* (No pull toward the scroll near the ends: it fought a jump that was
+       finishing itself and could leave him frozen in mid-air. Arriving
+       exactly is the overshoot's job, in tick.) */
     T.uF = Math.max(0, Math.min(1, T.uF));
   }
 
@@ -6092,7 +7576,7 @@ window.Motifs = (function(){
       out.push({ pts: pts, w: 1.4 });
       out.push({ pts: [K.a(0.84), proj(K.MA, K.X(0.84), vh - 140 * S)], w: 2.4 });
       out.push({ pts: [K.b(0.16), proj(K.MB, K.X(0.16), -140 * S)], w: 2.4 });
-    } else if (T.kind === "rappel"){
+    } else if (T.kind === "rappel" || T.kind === "drop"){
       var r = rope(K), rp = [];
       for (i = 0; i <= n; i++) rp.push(r(i / n));
       out.push({ pts: rp, w: 1.3 });
@@ -6159,6 +7643,7 @@ window.Motifs = (function(){
           set(K.w(bp.x, bp.y, bp.z), "fly");
         } else set(K.b(lerp(0.50, 0.58, smooth(seg(u, 0.86, 1)))));
         break;
+      case "drop":
       case "rappel":
         /* hands on the rope the whole way down, body hanging under them,
            and he lets go just above the next sheet */
@@ -6171,7 +7656,9 @@ window.Motifs = (function(){
         else if (u < 0.90){
           /* hand under hand, in little drops */
           var v = seg(u, 0.23, 0.90), steps = 6, sv = v * steps, k0 = Math.floor(sv), fr = sv - k0;
-          var vv = (k0 + smooth(Math.min(1, fr * 1.6))) / steps;
+          /* the calm crossing lowers him in one easy run, so the camera
+             following him never bobs */
+          var vv = (T.kind === "drop" || T.kind === "rappel") ? smooth(v) : (k0 + smooth(Math.min(1, fr * 1.6))) / steps;
           set(hangAt(lerp(tTop, tEnd, Math.min(1, vv))), "hang");
         } else if (u < 0.97){ t = seg(u, 0.90, 0.97); var hb = hangAt(tEnd), lb = K.b(0.62); set({ x: lerp(hb.x, lb.x, t), y: lerp(hb.y, lb.y, t * t) }, "fall"); }
         else set(K.b(lerp(0.62, 0.66, seg(u, 0.97, 1))));
