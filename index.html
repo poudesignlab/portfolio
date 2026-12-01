@@ -3217,12 +3217,18 @@ window.Motifs = (function(){
   var SHEET_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTPoY1vMi6cW7FwHSErnlOXyDxmuCL1kJFrD_hmEfLFJYh0liMj08NcFBpkkOnSPXjnkGrwEaR7cy7v/pub?gid=1343118862&single=true&output=csv";
 
   var FALLBACK_PROJECTS = [
-    { order:"1", year:"2019", client_tag:"Client", title:"DSEI Trade Show Program", client:"TT Electronics · London, UK", tags:"Booth Design, Interactive, Print", thumbnail:"", pdf:"", gallery:"", video_url:"", description:"" },
-    { order:"2", year:"2025", client_tag:"Legrand AV", title:"AI Creative Workflow", client:"Legrand AV · Design Operations", tags:"Design Ops, AI, Automation", thumbnail:"", pdf:"", gallery:"", video_url:"", description:"" },
-    { order:"3", year:"2024", client_tag:"Legrand AV", title:"Newsletter Builder App", client:"Legrand AV · Internal Tool", tags:"Product Design, UI/UX, Internal Tool", thumbnail:"", pdf:"", gallery:"", video_url:"", description:"" },
-    { order:"4", year:"2024", client_tag:"Legrand AV", title:"Jukebox Product Platform", client:"Legrand AV · Video Analytics", tags:"UI/UX, Video, Analytics", thumbnail:"", pdf:"", gallery:"", video_url:"", description:"" },
-    { order:"5", year:"2020", client_tag:"TT Electronics", title:"Interactive PDF Product Guides", client:"TT Electronics · Rail & Space", tags:"Digital Publishing, Interaction", thumbnail:"", pdf:"", gallery:"", video_url:"", description:"" },
-    { order:"6", year:"2023", client_tag:"Legrand AV", title:"Multi-Brand Campaign System", client:"Legrand AV · 10+ Brands", tags:"Brand System, Campaign, Templates", thumbnail:"", pdf:"", gallery:"", video_url:"", description:"" }
+    { order:"1", year:"", client_tag:"C2G", title:"HDMI Cable Series Launch", client:"C2G \u00b7 Product Marketing Campaign", tags:"Campaign Design, Product Marketing, Print Design, Sales Enablement, Brand Strategy", thumbnail:"", pdf:"", gallery:"", video_url:"", description:"Multi-piece product launch campaign introducing C2G\u2019s new HDMI cable series architecture through sales, marketing, and product selection materials." },
+    { order:"2", year:"", client_tag:"Legrand AV", title:"Interactive PDF: Residential Home Theater Guide", client:"Legrand AV \u00b7 Residential Brands", tags:"Interactive PDF, Digital Publishing, Product Marketing, Campaign Design, Multi-Brand, Print Design", thumbnail:"", pdf:"", gallery:"", video_url:"", description:"Interactive digital guide unifying residential AV, networking, and home theater solutions into a cohesive customer experience." },
+    { order:"3", year:"", client_tag:"TT Electronics", title:"Rail Solutions Interactive Guide", client:"TT Electronics \u00b7 Connectors Division", tags:"Interactive PDF, Product Marketing, Technical Documentation, Digital Publishing, UI/UX, Industrial Design", thumbnail:"", pdf:"", gallery:"", video_url:"", description:"Interactive product guide showcasing TT Electronics rail connector solutions through application-driven navigation and technical product exploration." },
+    { order:"4", year:"", client_tag:"Wiremold", title:"Desktop Power Center Slim", client:"Wiremold \u00b7 Product Launch", tags:"Product Marketing, Print Design, Sales Collateral, Product Launch, Brand Design", thumbnail:"", pdf:"", gallery:"", video_url:"", description:"Product launch flyer highlighting the Desktop Power Center Slim and its workspace charging capabilities." },
+    { order:"5", year:"", client_tag:"Legrand AV", title:"Would You Rather? Calendar 2025", client:"Legrand AV \u00b7 Design Operations", tags:"Campaign Design, Print Design, Editorial Design, Creative Direction, AI Illustration, Employee Engagement", thumbnail:"", pdf:"", gallery:"", video_url:"", description:"Branded wall calendar featuring custom monthly illustrations and seasonal themes across the Legrand AV portfolio" },
+    { order:"6", year:"", client_tag:"Legrand AV", title:"Animated Holiday Series", client:"Legrand AV \u00b7 Motion Design", tags:"Motion Design, Animation, Digital Marketing, Illustration, Campaign Design, Social Media", thumbnail:"", pdf:"", gallery:"", video_url:"", description:"Series of animated holiday campaigns created across multiple Legrand AV brands for seasonal marketing and customer engagement." },
+    { order:"7", year:"", client_tag:"TT Electronics", title:"Medical Device Manufacturing Video", client:"TT Electronics \u00b7 Corporate Marketing", tags:"Video Production, Motion Design, After Effects, Cinematography, Corporate Video, Post Production", thumbnail:"", pdf:"", gallery:"", video_url:"", description:"Produced and animated a corporate brand video showcasing TT Electronics' medical device manufacturing capabilities." },
+    { order:"8", year:"", client_tag:"Legrand AV", title:"3D Product Renders & AI Environments", client:"Legrand AV \u00b7 Product Visualization", tags:"3D Rendering, Blender, AI, Product Visualization", thumbnail:"", pdf:"", gallery:"", video_url:"", description:"Product furniture rendered in Blender and composited into realistic application environments using generative AI." },
+    { order:"9", year:"", client_tag:"Legrand AV", title:"Marketing Jukebox", client:"Legrand AV \u00b7 Sales Enablement Platform", tags:"Product Design, Web Application, Sales Enablement, UI/UX, Workflow Automation, Video Platform", thumbnail:"", pdf:"", gallery:"", video_url:"", description:"Interactive video platform that helps sales teams showcase products, build playlists, and deliver branded presentations across events and customer engagements." },
+    { order:"10", year:"", client_tag:"Legrand AV", title:"Newsletter Builder App", client:"Legrand AV \u00b7 Internal Tool", tags:"Product Design, Workflow Automation, Internal Tool, UI/UX, Web App, Marketing Operations", thumbnail:"", pdf:"", gallery:"", video_url:"", description:"Internal web application that converts SharePoint Excel content into validated, Pardot-ready newsletters in minutes." },
+    { order:"11", year:"", client_tag:"Legrand AV", title:"AI Training Presentation Design", client:"Legrand AV \u00b7 Creative Training", tags:"AI Training, Presentation Design, Motion Design, Prompt Engineering, Character Design, Creative Enablement", thumbnail:"", pdf:"", gallery:"", video_url:"", description:"Animated PowerPoint deck teaching teams to control AI image generation. Features a Pixar-style chef character based on my own likeness." },
+    { order:"12", year:"", client_tag:"Social Media", title:"Why Buddhist Monks Are Walking Across America", client:"Social Media \u00b7 Social Content", tags:"Video Editing, Motion Design, Social Media, Storytelling, Short Form Video", thumbnail:"", pdf:"", gallery:"", video_url:"", description:"Created a viral TikTok video that reached over 2.7 million views through compelling storytelling and video editing" }
   ];
 
   function parseCSV(text){
@@ -3246,6 +3252,8 @@ window.Motifs = (function(){
   }
 
   function rowsToObjects(rows){
+    /* an empty reply has no header row: nothing to read */
+    if (!rows || !rows.length || !rows[0]) return [];
     var headers = rows[0].map(function(h){ return h.trim().toLowerCase().replace(/\s+/g, "_"); });
     return rows.slice(1).map(function(r){
       var obj = {};
@@ -3666,7 +3674,11 @@ window.Motifs = (function(){
       })
       .then(function(text){
         var rows = parseCSV(text);
-        var objs = rowsToObjects(rows);
+        /* Guard: if Google sends back a sign-in or error page instead of
+           the sheet, or the sheet is empty, there are no rows with a title.
+           Show the built-in list rather than empty or junk cards. */
+        var objs = rowsToObjects(rows).filter(function(o){ return o.title && o.title.trim(); });
+        if (!objs.length) throw new Error("Sheet had no projects");
         objs.sort(function(a, b){
           var oa = parseInt(a.order), ob = parseInt(b.order);
           if (!isNaN(oa) && !isNaN(ob)) return oa - ob;
@@ -3716,6 +3728,7 @@ window.Motifs = (function(){
   }
 
   function rowsToObjects2(rows){
+    if (!rows || !rows.length || !rows[0]) return [];
     var headers = rows[0].map(function(h){ return h.trim().toLowerCase().replace(/\s+/g, "_"); });
     return rows.slice(1).map(function(r){
       var obj = {};
@@ -3925,7 +3938,10 @@ window.Motifs = (function(){
         return res.text();
       })
       .then(function(text){
-        var objs = rowsToObjects2(parseCSV2(text));
+        /* same guard as the projects: rows without a nominator or a
+           description are not nominations (an error page, an empty sheet) */
+        var objs = rowsToObjects2(parseCSV2(text)).filter(function(o){ return (o.nominated_by || "").trim() || (o.award_description || "").trim(); });
+        if (!objs.length) throw new Error("Awards sheet had no rows");
         objs.sort(function(a, b){ return (parseInt(a.order) || 0) - (parseInt(b.order) || 0); });
         renderWall(objs);
       })
