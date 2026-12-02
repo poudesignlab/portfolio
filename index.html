@@ -8544,6 +8544,30 @@ window.Motifs = (function(){
   ["wheel", "touchstart"].forEach(function(ev){
     window.addEventListener(ev, function(){ gliding++; }, { passive: true });
   });
+  /* Coming out of a crossing on a wheel or trackpad flick, the scroll
+     keeps coasting and carries the new section's header up under the
+     sticky top bar. If the reader's own scroll comes to rest just past the
+     end of a crossing, ease back so the whole header shows. Only right
+     after a crossing, only for their own scrolling (not a link jump), and
+     any new wheel or touch cancels the ease. */
+  var settle = { t: null, at: 0, py: window.pageYOffset, timer: 0, input: -1e9 };
+  ["wheel", "touchmove", "keydown"].forEach(function(ev){
+    window.addEventListener(ev, function(){ settle.input = performance.now(); }, { passive: true });
+  });
+  window.addEventListener("scroll", function(){
+    var y = window.pageYOffset, now = performance.now();
+    if (now - settle.input < 1200){
+      turns.forEach(function(t){ if (settle.py <= t.end + 1 && y > t.end + 1){ settle.t = t; settle.at = now; } });
+    }
+    settle.py = y;
+    clearTimeout(settle.timer);
+    settle.timer = setTimeout(function(){
+      var T = settle.t; settle.t = null;
+      if (!T) return;
+      var y2 = window.pageYOffset;
+      if (performance.now() - settle.at < 2200 && y2 > T.end + 4 && y2 - T.end < Math.max(vh * 0.6, 380)) glideTo(T.end);
+    }, 180);
+  }, { passive: true });
   skip.addEventListener("click", function(){
     var T = skip.__turn; if (!T) return;
     glideTo(T.last < 0 ? T.start : T.end);
