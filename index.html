@@ -5433,11 +5433,15 @@ window.Motifs = (function(){
      over to the scene without a cut. */
   function arrive(x, y, f){
     return { d: 3.5,
-      until: function(B, t){ return t > 0.3 && Math.hypot(hero.ox, hero.oy) < 1.2 * SCALE; },
+      until: function(B, t){ return t > 0.3 && Math.hypot(hero.ox, hero.oy) < 1.2 * SCALE && (!ov || ov.w > 0.97); },
       f: function(B){
         gp(B, x, y); B.f = f;
-        var d = Math.hypot(hero.ox, hero.oy), near = 1 - Math.min(1, d / (24 * SCALE));
-        B.st = d > 2.5 * SCALE ? "fly" : "idle";
+        /* the landing pose blends in while he slows down, and he only stops
+           "flying" once it has fully taken over, so touching down never pops */
+        var d = Math.hypot(hero.ox, hero.oy), near = 1 - Math.min(1, d / (46 * SCALE));
+        B.st = d > 2.5 * SCALE || (ov && ov.w < 0.97) ? "fly" : "idle";
+        /* until he lands, whatever pose is fading out stays on his body */
+        B.anchor = pt(hero.x, hero.y);
         if (near > 0){
           B.anchor = pt(hero.x, hero.y); B.front = 0.4 + 0.5 * near;
           B.C = body(B.anchor, { f: f, side: 0.5 * (1 - near), crouch: 0.55 * Math.sin(Math.PI * Math.min(1, near * 1.1)) * near + 0.25 * near, T: B.now });
@@ -6028,7 +6032,7 @@ window.Motifs = (function(){
      His body is posed through the same spring overlay as the portrait
      scenes, so the wind-up, the thrust and the recoil all ease in and
      out instead of snapping. */
-  var blastBigDone = false;
+  var blastBigDone = false, hop2 = null;
   function isPlate(svg){ return !!(svg && svg.closest && svg.closest("#awardWall")); }
   /* the self-portrait on the cover is made the same way, always the full charge */
   function isBlast(svg){ return isPlate(svg) || !!(svg && svg.id === "portraitArt"); }
@@ -6332,8 +6336,9 @@ window.Motifs = (function(){
     function footAt(ph){
       var t = ph - Math.floor(ph);
       if (st === "fly"){
-        return { x: bodyX - (12 + (t < 0.5 ? 0 : 5)) * S * hero.facing,
-                 y: hero.y - (6 + (t < 0.5 ? 0 : 4)) * S };
+        var tk = 0.5 - 0.5 * Math.cos(t * Math.PI * 2);    /* trailing legs, gently scissoring */
+        return { x: bodyX - (12 + 5 * tk) * S * hero.facing,
+                 y: hero.y - (6 + 4 * tk) * S };
       }
       if (air){
         return { x: bodyX + (t < 0.5 ? 7 : -6) * S * hero.facing,
@@ -6372,9 +6377,12 @@ window.Motifs = (function(){
     function handAt(ph){
       var t = ph - Math.floor(ph);
       /* drawing: the drawing hand IS the pen, before anything else */
-      if (hero.pen) return ph === hero.phase ? { x: hero.pen.x, y: hero.pen.y }
+      /* a blast is made with both hands, posed elsewhere: flying in, his
+         hands stay in the flying pose instead of reaching for the target */
+      if (hero.pen && !hero.pen.blast) return ph === hero.phase ? { x: hero.pen.x, y: hero.pen.y }
                                              : { x: bodyX - 4 * S * hero.facing, y: shoulderY + 6 * S };
-      if (air) return { x: bodyX + (12 * S) * hero.facing * (t < 0.5 ? 1 : 0.4),
+      /* in the air the two hands drift between forward and tucked, smoothly */
+      if (air) return { x: bodyX + (12 * S) * hero.facing * (0.7 + 0.3 * Math.cos(t * Math.PI * 2)),
                         y: shoulderY - 13 * S };
       if (hang) return { x: bodyX + (t < 0.5 ? 3 : -2) * S * hero.facing, y: shoulderY - 22 * S };
       if (slide) return t < 0.5 ? { x: bodyX + 14 * S * hero.facing, y: shoulderY - 7 * S }
@@ -6961,9 +6969,23 @@ window.Motifs = (function(){
     if (!heroInit){ hero.ox = 0; hero.oy = 0; heroInit = true; srcKind = src; }
     else if (srcKind !== src){
       hero.ox = hero.x - tx; hero.oy = hero.y - ty; srcKind = src;
+      /* off to a drawing or the portrait: a real flight. He picks up speed,
+         rises a little, and slows to land; longer trips take longer. Other
+         hand-offs (crossings, the swing) keep the quick catch-up. */
+      var fd = Math.hypot(hero.ox, hero.oy);
+      hop2 = (src === "pen" || src === "play") && fd > 30 * SCALE
+        ? { sx: hero.ox, sy: hero.oy, t: 0, T: Math.max(0.5, Math.min(1.25, 0.32 + fd / (1050 * SCALE))), arc: Math.min(60 * SCALE, fd * 0.18) }
+        : null;
     }
-    var k = Math.exp(-dt * 9);
-    hero.ox *= k; hero.oy *= k;
+    if (hop2){
+      hop2.t += dt;
+      var hu = Math.min(1, hop2.t / hop2.T), he = hu * hu * hu * (hu * (hu * 6 - 15) + 10);
+      hero.ox = hop2.sx * (1 - he); hero.oy = hop2.sy * (1 - he) - hop2.arc * Math.sin(Math.PI * hu);
+      if (hu >= 1){ hop2 = null; hero.ox = 0; hero.oy = 0; }
+    } else {
+      var k = Math.exp(-dt * 9);
+      hero.ox *= k; hero.oy *= k;
+    }
     hero.x = tx + hero.ox;
     hero.y = ty + hero.oy;
     if (job && job.blast) blastPoseStep(dt);
@@ -6987,7 +7009,9 @@ window.Motifs = (function(){
     }
     if (blastHere) turnTo(job.blast.f);
     else if (FL && FL.facing && !flying) turnTo(FL.facing);
-    else if (pl && !flying) turnTo(pl.facing);
+    /* in a scene he turns to face its way only once he has landed: turning
+       in mid-air mirrors the flying pose in one frame */
+    else if (pl && !flying && pl.state !== "fly") turnTo(pl.facing);
     else if (swing && src === "swing" && !flying && swing.fr < 0.5) turnTo(swing.f);
     else if (Math.abs(hero.vx) > (flying ? 90 : 12)) turnTo(hero.vx > 0 ? 1 : -1);
     hero.lean = Math.max(-1, Math.min(1, (pl && !flying ? 0 : hero.vx) / 420));
