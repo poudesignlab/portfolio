@@ -858,7 +858,7 @@ html.in-turn .sheet-face,html.in-turn .sheet-shade{will-change:opacity;}
 .sb-head{display:flex;justify-content:space-between;gap:12px;padding-bottom:8px;border-bottom:1px solid var(--rule);
   font-family:var(--mono);font-size:9px;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-3);}
 .sb-now{color:var(--pen1);font-weight:600;font-variant-numeric:tabular-nums;}
-.sb-strip{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(8px,1vw,14px);margin-top:12px;}
+.sb-strip{position:relative;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(8px,1vw,14px);margin-top:12px;}
 .sb-shot{margin:0;display:flex;flex-direction:column;background:var(--paper-2);border:1px solid var(--rule);cursor:pointer;
   transition:border-color .45s ease,box-shadow .45s ease;}
 .sb-shot:hover{border-color:rgba(20,19,23,.34);}
@@ -910,10 +910,12 @@ html.in-turn .sheet-face,html.in-turn .sheet-shade{will-change:opacity;}
 
 @media (max-width:1000px){ .sb-strip{grid-template-columns:repeat(3,minmax(0,1fr));} }
 @media (max-width:640px){
-  .sb-strip{display:grid;grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:74%;overflow-x:auto;scroll-snap-type:x mandatory;
-    scrollbar-width:none;padding-bottom:2px;}
+  /* full-bleed swipe strip: side space of half a screen minus half a shot,
+     so any shot, first and last included, can sit in the middle */
+  .sb-strip{display:grid;grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:70vw;overflow-x:auto;scroll-snap-type:x mandatory;
+    scrollbar-width:none;padding:0 15vw 2px;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw);}
   .sb-strip::-webkit-scrollbar{display:none;}
-  .sb-shot{scroll-snap-align:start;}
+  .sb-shot{scroll-snap-align:center;}
   .sb-seg .k{display:none;}
   .sb-seg .t{font-size:8px;}
   .sb-tc-now{display:block;margin-top:8px;font-family:var(--mono);font-size:9px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);}
@@ -7452,7 +7454,21 @@ window.Motifs = (function(){
   function tcLabel(){ if (tcNow && segs[cur]) tcNow.innerHTML = '<b>Shot 0' + (cur + 1) + '</b> ' + segs[cur].querySelector('.k').textContent; }
   var STAG = .16, ILEN = 1.35, IEND = STAG * 5 + ILEN + .2;
   var cur = 0, ts = 0, introT = 0, intro = true, raf = 0, last = 0, onScreen = false;
-  function label(){ if (now) now.textContent = 'Shot 0' + (cur + 1) + ' of 06'; tcLabel(); }
+  /* phones: the strip scrolls sideways, so keep the playing shot in the
+     middle of the screen. A swipe by the visitor pauses this for a few
+     seconds so it never fights their finger. */
+  var strip = root.querySelector('.sb-strip'), userAt = -1e9;
+  if (strip) ['pointerdown', 'touchstart', 'wheel'].forEach(function(ev){ strip.addEventListener(ev, function(){ userAt = Date.now(); }, {passive: true}); });
+  function centerShot(force){
+    if (!strip || strip.scrollWidth <= strip.clientWidth + 2) return;
+    if (!force && Date.now() - userAt < 4000) return;
+    /* layout positions, not screen ones: the 3D page turn can scale the
+       strip on screen, but offsets inside it stay true */
+    var sh = shots[cur], left = sh.offsetLeft + sh.offsetWidth / 2 - strip.clientWidth / 2;
+    left = cl(left, 0, strip.scrollWidth - strip.clientWidth);
+    try { strip.scrollTo({left: left, behavior: 'smooth'}); } catch (_){ strip.scrollLeft = left; }
+  }
+  function label(){ if (now) now.textContent = 'Shot 0' + (cur + 1) + ' of 06'; tcLabel(); centerShot(false); }
   function ui(){
     shots.forEach(function(sh, i){ sh.classList.toggle('on', !intro && i === cur); });
     bars.forEach(function(b, i){ b.style.transform = 'scaleX(' + (!intro && i === cur ? f2(Math.min(1, ts / panels[i].slot)) : 0) + ')'; });
@@ -7494,7 +7510,7 @@ window.Motifs = (function(){
   shots.forEach(function(sh, i){
     function go(){
       if (intro){ introT = IEND; step(0); }
-      cur = i; ts = 0; phGlide = true; label(); ui();
+      cur = i; ts = 0; phGlide = true; label(); centerShot(true); ui();
     }
     sh.addEventListener('click', go);
     sh.addEventListener('keydown', function(e){ if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); go(); } });
